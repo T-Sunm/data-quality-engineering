@@ -1,0 +1,89 @@
+{
+  "run_id": "0f6ea2f858144adbb5d647959a144ae1",
+  "executed_at": "2026-12-09T11:34:33.905328+00:00",
+  "dataset": "historical_air_quality_2021_en.csv",
+  "scope": "After Remediation",
+  "rule_definition_version": "air_quality_input_v1",
+  "results": [
+    {
+      "rule_id": "DQ-001",
+      "eligible_count": 2116,
+      "passed_count": 2116,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    },
+    {
+      "rule_id": "DQ-002",
+      "eligible_count": 2116,
+      "passed_count": 2116,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    },
+    {
+      "rule_id": "DQ-003",
+      "eligible_count": 2116,
+      "passed_count": 1634,
+      "metric_pct": 77.22,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 22.78,
+      "gx_success": false,
+      "status": "FAIL"
+    },
+    {
+      "rule_id": "DQ-004",
+      "eligible_count": 2116,
+      "passed_count": 2116,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    },
+    {
+      "rule_id": "DQ-005",
+      "eligible_count": 2116,
+      "passed_count": 2116,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    },
+    {
+      "rule_id": "DQ-006",
+      "eligible_count": 1634,
+      "passed_count": 1634,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    },
+    {
+      "rule_id": "DQ-007",
+      "eligible_count": 1,
+      "passed_count": 1,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    },
+    {
+      "rule_id": "DQ-008",
+      "eligible_count": 2116,
+      "passed_count": 2116,
+      "metric_pct": 100.0,
+      "threshold_pct": 100.0,
+      "quality_gap_pct": 0.0,
+      "gx_success": true,
+      "status": "PASS"
+    }
+  ]
+}
