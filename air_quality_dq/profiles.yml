@@ -1,0 +1,8 @@
+air_quality_dq:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: air_quality_41.duckdb
+      schema: main
+      threads: 1

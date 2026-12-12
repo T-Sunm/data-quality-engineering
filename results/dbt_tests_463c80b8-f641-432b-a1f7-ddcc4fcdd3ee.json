@@ -1,0 +1,70 @@
+{
+  "run_id": "463c80b8-f641-432b-a1f7-ddcc4fcdd3ee",
+  "generated_at": "2026-12-12T18:46:02.006173Z",
+  "dataset": "air_quality_remediated.csv",
+  "scope": "Model",
+  "tool": "dbt",
+  "rule_definition_version": "air_quality_model_v1",
+  "results": [
+    {
+      "test_id": "test.air_quality_dq.assert_unique_station_time",
+      "models": [
+        "model.air_quality_dq.stg_air_quality"
+      ],
+      "status": "PASS",
+      "failures": 0,
+      "failure_unit": "duplicate_key_groups",
+      "criteria": {
+        "fail_calc": "count(*)",
+        "severity": "ERROR",
+        "error_if": "!= 0",
+        "warn_if": "!= 0"
+      }
+    },
+    {
+      "test_id": "test.air_quality_dq.not_null_stg_air_quality_aqi_index.fb3c61764a",
+      "models": [
+        "model.air_quality_dq.stg_air_quality"
+      ],
+      "status": "FAIL",
+      "failures": 482,
+      "failure_unit": "rows_with_null",
+      "criteria": {
+        "fail_calc": "count(*)",
+        "severity": "ERROR",
+        "error_if": "!= 0",
+        "warn_if": "!= 0"
+      }
+    },
+    {
+      "test_id": "test.air_quality_dq.not_null_stg_air_quality_observation_time.5b298fcba7",
+      "models": [
+        "model.air_quality_dq.stg_air_quality"
+      ],
+      "status": "PASS",
+      "failures": 0,
+      "failure_unit": "rows_with_null",
+      "criteria": {
+        "fail_calc": "count(*)",
+        "severity": "ERROR",
+        "error_if": "!= 0",
+        "warn_if": "!= 0"
+      }
+    },
+    {
+      "test_id": "test.air_quality_dq.not_null_stg_air_quality_station_id.0c54a3426c",
+      "models": [
+        "model.air_quality_dq.stg_air_quality"
+      ],
+      "status": "PASS",
+      "failures": 0,
+      "failure_unit": "rows_with_null",
+      "criteria": {
+        "fail_calc": "count(*)",
+        "severity": "ERROR",
+        "error_if": "!= 0",
+        "warn_if": "!= 0"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_air_quality
+    columns:
+      - name: station_id
+        data_tests:
+          - not_null
+
+      - name: observation_time
+        data_tests:
+          - not_null
+
+      - name: aqi_index
+        data_tests:
+          - not_null

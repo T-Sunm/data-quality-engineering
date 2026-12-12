@@ -1367,3 +1367,418 @@ Sau Remediation, số Rules đáp ứng ngưỡng chấp nhận tăng từ 4 lê
 
 Qua trường hợp này, chúng ta có thể thấy rằng việc cải thiện chất lượng dữ liệu không nhất thiết đòi hỏi phải sửa chữa mọi bản ghi có vấn đề. Tùy thuộc vào thông tin hiện có và mục đích sử dụng, chúng ta có thể lựa chọn cách ly, loại bỏ hoặc giữ lại dữ liệu, đồng thời sử dụng kết quả Reassessment để xác định những yêu cầu chất lượng đã được đáp ứng và những vấn đề còn tồn tại.
 
+## 4. Data Quality Assurance in Data Pipelines
+
+Ở chương trước, chúng ta đã đánh giá và khắc phục các vấn đề chất lượng trên Air Quality Dataset. Tuy nhiên, kết quả đó chỉ phản ánh chất lượng dữ liệu tại thời điểm đánh giá. Khi dữ liệu tiếp tục được tiếp nhận và biến đổi, những vấn đề tương tự hoặc các sai sót mới vẫn có thể phát sinh. Vì vậy, việc kiểm soát chất lượng cần trở thành một phần của Data Pipeline, thay vì chỉ được thực hiện thông qua các hoạt động đánh giá và khắc phục riêng lẻ.
+
+Việc thiết lập các quy trình để dữ liệu được kiểm tra ở những bước phù hợp, dựa trên các tiêu chí đã xác định và có cách xử lý khi không đáp ứng yêu cầu được gọi là **Data Quality Assurance (DQA)**. Trong các quy trình đó, việc trực tiếp kiểm tra dữ liệu, phát hiện những trường hợp không đạt yêu cầu và áp dụng các biện pháp phù hợp là các hoạt động kiểm soát chất lượng dữ liệu được gọi là **Data Quality Control (DQC)**. Chúng ta sẽ sử dụng lại các quy tắc và phép kiểm tra từ chương 3, đưa chúng vào Data Pipeline theo kiến trúc dưới đây.
+
+*[Figure. Data Quality Assurance in Data Pipelines Architecture]*
+
+### 4.1. Data Validation and Testing
+
+Ở chương 2, chúng ta đã xác định các Data Quality Rules cho Air Quality Dataset, trong đó mỗi quan sát phải có mã trạm, thời điểm quan sát và không trùng tổ hợp hai trường này. Khi dữ liệu được tiếp nhận hoặc biến đổi, chúng ta cần thực hiện Data Validation để kiểm tra các điều kiện đó trên dữ liệu thực tế.
+
+**Data Validation**
+
+> Là quá trình xác minh dữ liệu có đáp ứng các điều kiện đã xác định hay không.
+
+Một Rule có thể cần được kiểm tra nhiều lần khi dữ liệu mới xuất hiện hoặc sau khi dữ liệu được xử lý. Để duy trì Data Validation qua những lần chạy này, chúng ta cần tổ chức Data Quality Testing dựa trên các phép kiểm tra có thể tái sử dụng. Ở mục 3.2, chúng ta đã triển khai các Rules thành Expectations của Great Expectations (GX) và sử dụng lại chúng trong Reassessment ở mục 3.4.
+
+**Data Quality Testing**
+
+> Là hoạt động thiết kế và thực thi các phép thử nhằm đánh giá mức độ đáp ứng các yêu cầu chất lượng dữ liệu.
+
+Tùy theo điều kiện cần đánh giá, chúng ta có thể sử dụng những kỹ thuật kiểm tra sau:
+
+| Technique | Description | Example |
+|---|---|---|
+| **Schema & Data Type** | Kiểm tra cấu trúc và kiểu dữ liệu | `station_id` có kiểu số nguyên. |
+| **Completeness** | Phát hiện giá trị thiếu | `observation_time` không được NULL. |
+| **Uniqueness** | Phát hiện giá trị hoặc tổ hợp khóa trùng lặp | Không trùng tổ hợp `station_id` và `observation_time`. |
+| **Range & Accepted Values** | Kiểm tra giá trị thuộc phạm vi hoặc tập giá trị được phép | Vĩ độ của trạm nằm trong khoảng -90 đến 90 độ. |
+| **Referential Integrity** | Kiểm tra tính toàn vẹn của các mối quan hệ giữa các bảng | Nếu có bảng thông tin trạm, mã trạm trong bảng quan sát phải tồn tại trong bảng này. |
+| **Business Rules** | Kiểm tra các điều kiện liên quan đến nghiệp vụ | UTC offset trong hai trường thời gian phải thống nhất nếu cả hai cùng chứa thông tin này. |
+
+Kiểm tra `observation_time` không bị NULL chưa cho biết thời điểm đã được chuyển đúng từ giờ địa phương sang UTC hay chưa. Ngay cả khi logic chuyển đổi chính xác, các bước trong Data Pipeline vẫn có thể thực thi sai trình tự. Với cùng một tình huống chuẩn hóa thời gian, chúng ta cần phân biệt ba đối tượng kiểm thử:
+
+- **Data Quality Testing:** Kiểm tra dữ liệu sau biến đổi, xác nhận `observation_time` không bị NULL và có kiểu dữ liệu phù hợp.
+- **Transformation Testing:** Kiểm thử logic chuyển đổi, xác nhận `2021-05-13 17:00:00+07:00` được chuyển thành `2021-05-13 10:00:00 UTC`.
+- **Pipeline Testing:** Kiểm thử hoạt động của quy trình, xác nhận bước kiểm tra chất lượng sử dụng kết quả của bước biến đổi vừa hoàn thành.
+
+#### Implementing Data Quality Tests
+
+Chúng ta sử dụng **dbt (data build tool)** để tổ chức các phép biến đổi dữ liệu bằng SQL. Trong dbt, mỗi **SQL model** là một truy vấn xác định cách tạo ra bảng hoặc view từ dữ liệu đã có. Bên cạnh các models, dbt còn hỗ trợ định nghĩa các phép kiểm tra chất lượng dữ liệu thông qua **dbt Data Tests**.
+
+Cả Great Expectations (GX) và dbt Data Tests đều có thể thực hiện nhiều phép kiểm tra tương tự nhau, nhưng cách triển khai phụ thuộc vào nơi dữ liệu đang được xử lý. Với Pandas DataFrame như ở chương 3, GX có thể kiểm tra trực tiếp bằng Python, trong khi dbt cần dữ liệu có thể truy vấn bằng SQL. Đối với các models trong database, GX cũng có thể thực hiện Validation thông qua SQL Data Source nhưng cần cấu hình kết nối và thực thi riêng, còn dbt Data Tests được khai báo bằng YAML hoặc SQL ngay trong dbt project và có thể chạy cùng quá trình tạo model thông qua `dbt build`.
+
+dbt hỗ trợ hai loại Data Tests:
+
+- **Generic Data Tests:** Các phép kiểm tra có thể sử dụng lại cho nhiều model hoặc cột. Cùng một test `not_null` có thể áp dụng cho `station_id`, `observation_time` hoặc những cột khác cần kiểm tra giá trị NULL. dbt cung cấp sẵn bốn Generic Tests là `not_null`, `unique`, `accepted_values` và `relationships`.
+- **Singular Data Tests:** Các truy vấn SQL kiểm tra một điều kiện cụ thể, như tính duy nhất của tổ hợp mã trạm và thời điểm quan sát.
+
+Cả hai loại đều sử dụng truy vấn SQL để tìm những dòng vi phạm điều kiện kiểm tra. Theo cấu hình mặc định, phép kiểm tra đạt khi truy vấn không trả về dòng nào.
+
+**Preparing the dbt Model**
+
+dbt tổ chức các models và tests, còn Query Engine thực thi các truy vấn SQL tương ứng. Chúng ta sử dụng DuckDB thông qua adapter `dbt-duckdb` và làm việc trực tiếp với database cục bộ để thực hành xây dựng Data Tests trước khi tích hợp vào Data Pipeline ở mục 4.2.
+
+Dữ liệu được lấy từ file `air_quality_remediated.csv` đã tạo ở mục 3.4. Trong phần thực hành, chúng ta làm việc trong dbt project `air_quality_dq`. Các lệnh và đường dẫn bên dưới được tính từ thư mục này. Cấu hình file `profiles.yml` như sau:
+
+```yaml
+air_quality_dq:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: air_quality_41.duckdb
+      schema: main
+      threads: 1
+```
+
+Tên profile `air_quality_dq` phải khớp với thuộc tính `profile` trong `dbt_project.yml`.
+
+Để nạp dữ liệu sau Remediation vào DuckDB, tạo file `load_input.py`:
+
+```python
+import duckdb
+from pathlib import Path
+
+csv_path = Path(
+    "../data/processed/air_quality_remediated.csv"
+).resolve()
+
+if not csv_path.is_file():
+    raise FileNotFoundError(csv_path)
+
+with duckdb.connect("air_quality_41.duckdb") as con:
+    con.execute("CREATE SCHEMA IF NOT EXISTS input")
+
+    con.execute("""
+        CREATE OR REPLACE TABLE input.air_quality_remediated AS
+        SELECT *
+        FROM read_csv(
+            ?,
+            header = true,
+            all_varchar = true
+        )
+    """, [str(csv_path)])
+
+    count = con.execute(
+        "SELECT COUNT(*) FROM input.air_quality_remediated"
+    ).fetchone()[0]
+
+    print("Loaded records:", count)
+```
+
+Chạy script:
+
+```bash
+python load_input.py
+```
+
+Dữ liệu sau Remediation gồm 2.116 bản ghi. Tham số `all_varchar = true` giữ các cột ở dạng chuỗi để chúng ta chủ động chuyển đổi kiểu dữ liệu trong dbt model.
+
+Từ bảng `input.air_quality_remediated`, chúng ta tạo model `stg_air_quality` với ba trường:
+
+| Column | Input Column | Transformation |
+|---|---|---|
+| `station_id` | `_station_id` | Chuyển thành số nguyên |
+| `observation_time` | `_observation_time` | Chuyển sang kiểu TIMESTAMPTZ |
+| `aqi_index` | `AQI index` | Chuyển thành số, giữ NULL khi thiếu |
+
+Trước khi viết model, khai báo bảng đầu vào dưới dạng **Source** trong file `models/sources.yml` để dbt có thể tham chiếu đến bảng này:
+
+```yaml
+version: 2
+
+sources:
+  - name: air_quality_input
+    schema: input
+    tables:
+      - name: air_quality_remediated
+```
+
+Sau đó, tạo `models/stg_air_quality.sql`:
+
+```sql
+SELECT
+    TRY_CAST("_station_id" AS BIGINT)
+        AS station_id,
+
+    TRY_CAST("_observation_time" AS TIMESTAMPTZ)
+        AS observation_time,
+
+    TRY_CAST(
+        NULLIF(
+            REPLACE(TRIM("AQI index"), ',', ''),
+            ''
+        ) AS DOUBLE
+    ) AS aqi_index
+
+FROM {{ source(
+    'air_quality_input',
+    'air_quality_remediated'
+) }}
+```
+
+Hàm `source()` tham chiếu đến bảng `input.air_quality_remediated` đã khai báo trong `sources.yml`, đồng thời giúp dbt xác định quan hệ phụ thuộc giữa nguồn dữ liệu và model. Với các phép chuyển đổi kiểu dữ liệu, `TRY_CAST` trả về NULL nếu giá trị không thể chuyển đổi, trong khi `CAST` có thể khiến truy vấn gặp lỗi. Do đó, một giá trị không thiếu trong CSV vẫn có thể trở thành NULL sau biến đổi.
+
+**Defining dbt Data Tests**
+
+Với model `stg_air_quality`, chúng ta sử dụng Generic Test `not_null` để kiểm tra Completeness của ba cột `station_id`, `observation_time` và `aqi_index`. Khai báo các tests trong file `models/schema.yml`:
+
+```yaml
+version: 2
+
+models:
+  - name: stg_air_quality
+    columns:
+      - name: station_id
+        data_tests:
+          - not_null
+
+      - name: observation_time
+        data_tests:
+          - not_null
+
+      - name: aqi_index
+        data_tests:
+          - not_null
+```
+
+Khi thực thi, dbt tạo truy vấn SQL để tìm các bản ghi có giá trị NULL tại từng cột. Với `aqi_index`, điều kiện kiểm tra tương ứng là:
+
+```sql
+SELECT *
+FROM stg_air_quality
+WHERE aqi_index IS NULL
+```
+
+Để kiểm tra Uniqueness của tổ hợp `station_id` và `observation_time`, chúng ta sử dụng Singular Test trong file `tests/assert_unique_station_time.sql`:
+
+```sql
+SELECT
+    station_id,
+    observation_time,
+    COUNT(*) AS duplicate_count
+
+FROM {{ ref('stg_air_quality') }}
+
+GROUP BY
+    station_id,
+    observation_time
+
+HAVING COUNT(*) > 1
+```
+
+Hàm `ref()` tham chiếu đến model `stg_air_quality` và giúp dbt xác định quan hệ phụ thuộc giữa model và test. Mỗi dòng do truy vấn trả về đại diện cho một nhóm khóa trùng; nếu một tổ hợp xuất hiện ba lần, test ghi nhận một nhóm vi phạm thay vì hai bản ghi dư.
+
+Bốn Data Tests trên áp dụng các yêu cầu về Completeness và Uniqueness từ Data Quality Specification nhưng kiểm tra dữ liệu sau biến đổi. Với `observation_time`, test `not_null` xác nhận cột thời gian trong model không bị thiếu, còn Rule DQ-002 kiểm tra dữ liệu đầu vào có đủ thông tin thời gian và UTC offset hay không.
+
+**Verifying Data Quality Check Logic**
+
+Các phép kiểm tra chất lượng cũng có thể chứa lỗi logic. Nếu chỉ kiểm tra tính duy nhất của `station_id`, chúng ta sẽ đánh dấu nhầm những quan sát hợp lệ tại cùng một trạm nhưng khác thời điểm. Để kiểm chứng điều kiện phát hiện khóa trùng, chúng ta tạo một truy vấn mẫu sử dụng cùng logic `GROUP BY` và `HAVING` như Singular Test, sau đó chạy trên các trường hợp dữ liệu hợp lệ và vi phạm:
+
+| Case | Input | Expected Status |
+|---|---|---|
+| A | Hai quan sát cùng trạm, khác thời điểm | PASS |
+| B | Hai quan sát khác trạm, cùng thời điểm | PASS |
+| C | Hai quan sát cùng trạm, cùng thời điểm | FAIL |
+
+Sử dụng DuckDB trong Python để thực thi truy vấn mẫu, với `case_id` phân biệt từng trường hợp:
+
+```python
+import duckdb
+
+duckdb.sql("""
+    WITH sample(
+        case_id, station_id, observation_time
+    ) AS (
+        VALUES
+            ('A', 1, '2021-01-01 00:00:00'),
+            ('A', 1, '2021-01-01 01:00:00'),
+            ('B', 1, '2021-01-01 00:00:00'),
+            ('B', 2, '2021-01-01 00:00:00'),
+            ('C', 1, '2021-01-01 00:00:00'),
+            ('C', 1, '2021-01-01 00:00:00')
+    )
+
+    SELECT
+        case_id,
+        station_id,
+        observation_time,
+        COUNT(*) AS duplicate_count
+    FROM sample
+    GROUP BY
+        case_id,
+        station_id,
+        observation_time
+    HAVING COUNT(*) > 1
+""").show()
+```
+
+Kết quả mong đợi:
+
+| case_id | station_id | observation_time | duplicate_count |
+|---|---:|---|---:|
+| C | 1 | 2021-01-01 00:00:00 | 2 |
+
+Truy vấn chỉ trả về trường hợp C, đúng với kết quả mong đợi từ ba tình huống đã xác định.
+
+Với những phép kiểm tra theo khoảng giá trị, dữ liệu thử còn cần bao gồm các trường hợp biên (Boundary Cases). Nếu vĩ độ hợp lệ từ -90 đến 90 độ, phép kiểm tra phải chấp nhận giá trị 90 nhưng từ chối giá trị 90,1.
+
+**Executing and Interpreting Test Results**
+
+Tạo model `stg_air_quality`, sau đó thực thi các Data Tests:
+
+```bash
+dbt run --select stg_air_quality --profiles-dir .
+dbt test --select stg_air_quality --profiles-dir .
+```
+
+Kết quả dự kiến dựa trên Reassessment ở mục 3.4:
+
+| Test | Expected Status | Expected Failures |
+|---|---|---:|
+| `not_null` – `station_id` | PASS | 0 |
+| `not_null` – `observation_time` | PASS | 0 |
+| `not_null` – `aqi_index` | FAIL | 482 bản ghi |
+| `assert_unique_station_time` | PASS | 0 nhóm khóa |
+
+Ở mục 3.4, chúng ta giữ lại 482 quan sát thiếu AQI vì chưa có căn cứ để bổ sung giá trị. Việc Remediation tuân theo phương án đã lựa chọn không đồng nghĩa mọi yêu cầu chất lượng đều được đáp ứng, nên test `not_null` trên `aqi_index` dự kiến FAIL. Nếu số vi phạm thực tế lớn hơn 482, cần xem xét những giá trị không thiếu trước biến đổi nhưng trở thành NULL do `TRY_CAST`.
+
+Khi đọc kết quả dbt Data Tests, cần phân biệt các trạng thái:
+
+| Status | Description |
+|---|---|
+| **PASS** | Dữ liệu đáp ứng tiêu chí kiểm tra. |
+| **FAIL** | Phép kiểm tra thực thi thành công nhưng dữ liệu không đáp ứng tiêu chí chấp nhận. |
+| **ERROR** | Phép kiểm tra gặp lỗi thực thi, như lỗi SQL hoặc kết nối. |
+| **WARN** | Kết quả thỏa mãn điều kiện cảnh báo theo cấu hình. |
+| **SKIPPED** | Phép kiểm tra không được thực thi. |
+
+Theo cấu hình mặc định, khi có test FAIL, `dbt test` trả về mã thoát (Exit Code) khác 0 để chương trình gọi lệnh nhận biết có phép kiểm tra không đạt. Các kết quả đã thực thi vẫn được ghi lại để phục vụ việc xem xét.
+
+**Saving Data Quality Test Results**
+
+Khi cùng một phép kiểm tra được thực thi qua nhiều lần xử lý, kết quả có thể thay đổi theo dữ liệu và logic biến đổi. Chúng ta cần một Quality Results Store để lưu lịch sử kiểm tra, từ đó xác định những vấn đề đã được khắc phục hoặc mới phát sinh mà không phụ thuộc vào kết quả của lần chạy gần nhất.
+
+**Quality Results Store**
+
+> Là nơi lưu trữ kết quả kiểm tra chất lượng dữ liệu cùng các thông tin về quy tắc, phạm vi, tiêu chí và lần thực thi tương ứng.
+
+Ở chương 3, chúng ta đã lưu kết quả Assessment và Reassessment dưới dạng JSON trong thư mục `results/`. Thư mục này tiếp tục lưu kết quả từ dbt, được trích xuất từ hai **dbt Artifacts** trong thư mục `target/`:
+
+- **`run_results.json`:** Chứa trạng thái, số vi phạm và thông tin thực thi của các tests.
+- **`manifest.json`:** Chứa định nghĩa các models, tests, cấu hình và quan hệ phụ thuộc trong dbt project.
+
+Mỗi lần chạy dbt có một mã định danh `invocation_id`. Do các artifacts trong `target/` có thể bị ghi đè, chúng ta sử dụng mã này để lưu kết quả của từng lần chạy thành file JSON riêng.
+
+Tạo file `save_dbt_results.py`:
+
+```python
+import json
+from pathlib import Path
+
+target = Path("target")
+
+run = json.loads(
+    (target / "run_results.json").read_text(
+        encoding="utf-8"
+    )
+)
+manifest = json.loads(
+    (target / "manifest.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+run_id = run["metadata"]["invocation_id"]
+
+if manifest["metadata"]["invocation_id"] != run_id:
+    raise ValueError("Artifacts belong to different runs")
+
+failure_units = {
+    "not_null": "rows_with_null",
+    "assert_unique_station_time": "duplicate_key_groups"
+}
+
+results = []
+
+for item in run["results"]:
+    node = manifest["nodes"].get(item["unique_id"])
+
+    if not node or node["resource_type"] != "test":
+        continue
+
+    config = node["config"]
+    status = item["status"].upper()
+
+    test_type = (node.get("test_metadata") or {}).get(
+        "name", node["name"]
+    )
+
+    results.append({
+        "test_id": item["unique_id"],
+        "models": [
+            node_id
+            for node_id in node["depends_on"]["nodes"]
+            if node_id.startswith("model.")
+        ],
+        "status": status,
+        "failures": (
+            item.get("failures")
+            if status in {"PASS", "FAIL", "WARN"}
+            else None
+        ),
+        "failure_unit": (
+            failure_units.get(test_type, "query_rows")
+            if config.get("fail_calc", "count(*)") == "count(*)"
+            else None
+        ),
+        "criteria": {
+            key: config.get(key)
+            for key in [
+                "fail_calc",
+                "severity",
+                "error_if",
+                "warn_if"
+            ]
+        }
+    })
+
+record = {
+    "run_id": run_id,
+    "generated_at": run["metadata"]["generated_at"],
+    "dataset": "air_quality_remediated.csv",
+    "scope": "Model",
+    "tool": "dbt",
+    "rule_definition_version": "air_quality_model_v1",
+    "results": results
+}
+
+output_dir = Path("../results")
+output_dir.mkdir(parents=True, exist_ok=True)
+
+output_path = output_dir / f"dbt_tests_{run_id}.json"
+
+with output_path.open("x", encoding="utf-8") as file:
+    json.dump(record, file, ensure_ascii=False, indent=2)
+
+print(output_path)
+```
+
+Các trường metadata được giữ lại để đối chiếu kết quả giữa các lần kiểm tra:
+
+- **`test_id`:** Định danh phép kiểm tra trong dbt, có thể đối chiếu với Manifest của cùng lần chạy.
+- **`failure_unit`:** Đơn vị đo số vi phạm, như số bản ghi chứa NULL hoặc số nhóm khóa trùng.
+- **`criteria`:** Cấu hình tính số vi phạm và xác định trạng thái kiểm tra.
+- **`generated_at`:** Thời điểm tạo artifact.
+- **`rule_definition_version`:** Nhãn phiên bản quy tắc được gán thủ công, cần cập nhật khi định nghĩa test thay đổi.
+
+Script chỉ lưu metadata cần thiết, không lưu toàn bộ Manifest của từng lần chạy. Để trích xuất kết quả Data Tests sau `dbt test` hoặc `dbt build`, kể cả khi có test FAIL, chúng ta chạy:
+
+```bash
+python save_dbt_results.py
+```
