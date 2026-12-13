@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: dim_city
+    columns:
+      - name: city_key
+        data_tests: [unique, not_null]
+  - name: dim_station
+    columns:
+      - name: station_id
+        data_tests: [unique, not_null]
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+  - name: dim_time
+    columns:
+      - name: hour_key
+        data_tests: [unique, not_null]
+  - name: fact_aqi
+    columns:
+      - name: city_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_city')
+                field: city_key
+      - name: station_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_id
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: hour_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_time')
+                field: hour_key

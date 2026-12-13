@@ -1782,3 +1782,125 @@ Script chỉ lưu metadata cần thiết, không lưu toàn bộ Manifest của 
 ```bash
 python save_dbt_results.py
 ```
+![dbt Staging Test Results](images/dbt-staging-test-results.png)
+
+*Figure: Data Quality Test Results for stg_air_quality.*
+
+Kết quả thực thi cho thấy 3/4 tests trên model `stg_air_quality` đạt yêu cầu. Test `not_null` trên cột `aqi_index` phát hiện 482 bản ghi thiếu giá trị AQI, phù hợp với kết quả Reassessment ở mục 3.4.
+
+
+### 4.2. Data Quality Pipeline Integration
+
+Ở mục 4.1, chúng ta đã xây dựng và thực thi các phép kiểm tra chất lượng dữ liệu một cách độc lập. Trong phần này, các phép kiểm tra sẽ được tích hợp vào Data Pipeline để trở thành một phần của quy trình tiếp nhận, xử lý và cung cấp dữ liệu.
+
+#### Data Quality Checks in Data Pipelines
+
+Các vấn đề chất lượng có thể xuất phát từ Source System (hệ thống nguồn) hoặc phát sinh trong quá trình nạp, biến đổi và lưu trữ dữ liệu. Giả sử chúng ta bổ sung một bảng thông tin trạm vào Air Quality Dataset. Nếu bảng này chứa nhiều bản ghi cho cùng một `station_id`, phép Join với bảng quan sát có thể khiến một quan sát xuất hiện nhiều lần trong kết quả, làm vi phạm Data Grain đã xác định.
+
+Tùy thuộc vào đặc điểm và yêu cầu chất lượng của dữ liệu tại từng giai đoạn, chúng ta có thể bố trí các phép kiểm tra như sau:
+
+| Stage | Purpose | Example Checks |
+|---|---|---|
+| Pre-ingestion | Phát hiện các vấn đề chất lượng trước khi nạp dữ liệu vào hệ thống. | Schema, Data Type, Completeness, Uniqueness. |
+| Post-transformation | Kiểm tra dữ liệu sau biến đổi có đáp ứng các yêu cầu chất lượng của model hay không. | Uniqueness, Referential Integrity, Business Rules. |
+| Pre-publication | Kiểm tra dữ liệu có đáp ứng các tiêu chí chấp nhận trước khi đưa vào sử dụng hay không. | Completeness, Consistency, Data Reconciliation. |
+
+Việc lựa chọn vị trí kiểm tra cần dựa trên nơi vấn đề có thể phát sinh và thời điểm có đủ thông tin để đánh giá. Một yêu cầu như Uniqueness có thể cần được kiểm tra cả ở đầu vào và sau phép Join, trong khi tính nhất quán giữa dữ liệu tổng hợp và dữ liệu chi tiết chỉ có thể được đánh giá sau khi kết quả tổng hợp đã hình thành.
+
+#### Data Quality Design Strategies
+
+Từ việc xác định các giai đoạn cần kiểm tra, chúng ta có thể tổ chức các hoạt động kiểm soát chất lượng trong Data Pipeline nhằm phát hiện vấn đề sớm nhất có thể, đồng thời kiểm soát việc đưa dữ liệu vào sử dụng. Hai chiến lược bổ trợ cho nhau trong thiết kế này là Shift-left Data Quality và Write-Audit-Publish (WAP).
+
+**[Insert Figure: Shift-left Data Quality and Write-Audit-Publish (WAP)]**
+
+**Shift-left Data Quality**
+
+> Là cách tiếp cận đưa các hoạt động kiểm tra và kiểm soát chất lượng về những giai đoạn sớm hơn trong vòng đời dữ liệu.
+
+Phát hiện và xử lý các vấn đề chất lượng gần nơi chúng phát sinh giúp hạn chế ảnh hưởng đến các bước downstream và giảm phạm vi dữ liệu cần xử lý lại. Shift-left không chỉ giới hạn ở việc kiểm tra dữ liệu đầu vào. Chẳng hạn, nếu đã có đủ thông tin để đánh giá một Business Rule sau bước chuẩn hóa dữ liệu, chúng ta có thể thực hiện phép kiểm tra ngay tại đó thay vì chờ đến khi xây dựng các model tổng hợp.
+
+Tuy nhiên, ngay cả khi dữ liệu đáp ứng yêu cầu chất lượng tại một giai đoạn, sai sót vẫn có thể phát sinh trong các bước xử lý tiếp theo. Nếu kết quả cuối cùng được ghi trực tiếp vào các bảng mà Data Consumers sử dụng, họ có thể truy cập dữ liệu trước khi quá trình kiểm tra hoàn tất. Để kiểm soát thời điểm dữ liệu mới được đưa vào sử dụng, chúng ta có thể áp dụng Write-Audit-Publish.
+
+**Write-Audit-Publish (WAP)**
+
+> Là một Design Pattern (mẫu thiết kế) trong đó dữ liệu mới được ghi và kiểm tra tách biệt với dữ liệu đang được sử dụng, sau đó chỉ được Publish (đưa dữ liệu vào sử dụng) khi đáp ứng các tiêu chí chấp nhận.
+
+Trong kiến trúc đã giới thiệu ở đầu Chương 4, chúng ta áp dụng Shift-left thông qua các phép kiểm tra bằng Great Expectations trước Ingestion và WAP đối với dữ liệu phục vụ phân tích tại tầng Gold. Theo thiết kế này, kết quả biến đổi được ghi vào Gold Candidate (Write) và kiểm tra bằng dbt Tests (Audit). Nếu đáp ứng các tiêu chí chấp nhận, dữ liệu mới được đưa vào sử dụng thông qua Gold Published (Publish). Ngược lại, dữ liệu hiện có tại Gold Published được giữ nguyên.
+
+#### Implementing Data Quality Pipeline
+
+Để triển khai kiến trúc đã giới thiệu ở đầu chương, chúng ta sử dụng PostgreSQL để lưu trữ dữ liệu và kết quả kiểm tra chất lượng. Trong dbt project `air_quality_dq`, target `pipeline` được cấu hình trong [profiles.yml](../air_quality_dq/profiles.yml), sử dụng DuckDB làm Query Engine để đọc, biến đổi và ghi dữ liệu trên PostgreSQL.
+
+Đầu vào của pipeline là file `historical_air_quality_2021_en.csv` đã sử dụng ở Chương 3. Trước khi thực hành, chúng ta khai báo `POSTGRES_PORT` và `POSTGRES_PASSWORD` trong file `.env` tại thư mục gốc của repository theo mẫu [.env.example](../.env.example), sau đó khởi động PostgreSQL bằng [Docker Compose](../compose.yaml).
+
+##### Data Validation, Remediation and Ingestion
+
+Từ thư mục gốc của repository, chúng ta chạy [pipeline/ingest.py](../pipeline/ingest.py) để thực thi các phép kiểm tra chất lượng dữ liệu đầu vào, áp dụng các biện pháp Remediation đã xây dựng ở Chương 3 và đánh giá lại chất lượng dữ liệu trước khi nạp vào Bronze.
+
+```bash
+uv run python -m pipeline.ingest
+```
+
+**[Insert Figure: Data Validation, Remediation and Ingestion Results]**
+
+Trong số 3.415 bản ghi đầu vào, pipeline loại khỏi tập dữ liệu tiếp nhận 793 bản ghi không có khóa quan trắc hợp lệ, 2 bản ghi có giá trị AQI xung đột và 504 bản ghi dư thừa. Kết quả đánh giá lại trên 2.116 bản ghi còn lại cho thấy Completeness Rate của AQI tăng từ 61,52% lên 77,22% do thành phần dữ liệu thay đổi, nhưng DQ-003 vẫn chưa đạt ngưỡng 100% với 482 bản ghi thiếu AQI.
+
+Tuy nhiên, những bản ghi thiếu AQI vẫn chứa thông tin về trạm và thời điểm quan trắc, cho phép chúng ta thống kê tình trạng thiếu AQI theo từng trạm trong những khoảng thời gian khác nhau. Vì vậy, chúng ta áp dụng chính sách *non-blocking* cho DQ-003. Pipeline vẫn ghi nhận vi phạm theo ngưỡng đã xác định nhưng cho phép tiếp tục xử lý dữ liệu. Do cả bảy quy tắc bắt buộc đều đạt yêu cầu, kết quả tiếp nhận dữ liệu là `ACCEPTED` và dữ liệu sau Remediation được nạp vào Bronze.
+
+##### Data Transformation
+
+Chuyển vào thư mục `air_quality_dq` và thực thi các model bằng lệnh sau:
+
+```bash
+uv run --env-file ../.env dbt run --target pipeline
+```
+
+dbt tạo thành công chín bảng trên PostgreSQL, gồm sáu bảng tại Silver và ba bảng tại Gold Candidate. Ở Silver, model `stg_air_quality` đọc dữ liệu từ `bronze.air_quality_remediated` và chuẩn hóa kiểu dữ liệu của mã trạm, thời điểm quan trắc và các thông số đo. Dữ liệu sau chuẩn hóa được tổ chức theo [Star Schema](../air_quality_dq/models/pipeline/silver), trong đó bảng Fact `fact_aqi` lưu các quan sát với Data Grain được xác định bởi tổ hợp `station_id` và `observation_time`.
+
+Các bảng Dimension `dim_station`, `dim_city`, `dim_date` và `dim_time` cung cấp thông tin về trạm, địa phương và thời gian. Thời điểm quan trắc được chuyển sang múi giờ `Asia/Ho_Chi_Minh` để xác định ngày và giờ theo giờ địa phương. Từ các bảng tại Silver, chúng ta xây dựng ba Analytical Models tại [Gold Candidate](../air_quality_dq/models/pipeline/gold_candidate).
+
+| Model | Data Grain | Description |
+|---|---|---|
+| `aqi_daily_summary` | Một địa phương trong một ngày | Thống kê số quan sát, số quan sát có AQI và các giá trị AQI trung bình, thấp nhất, cao nhất trong ngày. |
+| `station_summary` | Một trạm trong một tháng | Thống kê số quan sát thiếu AQI, tỷ lệ quan sát có AQI và AQI trung bình của trạm. |
+| `aqi_city_ranking` | Một địa phương trong một tháng | Xếp hạng các địa phương theo AQI trung bình tháng, từ cao xuống thấp. |
+
+Khi tính `completeness_pct` trong `station_summary`, chúng ta chia số quan sát có AQI cho tổng số quan sát của trạm trong tháng, bao gồm cả những bản ghi thiếu AQI. Trong khi đó, `avg_aqi` chỉ được tính từ những quan sát có giá trị AQI.
+
+Để xếp hạng các địa phương theo tháng, `aqi_city_ranking` tính trung bình từ các giá trị `avg_aqi` trong `aqi_daily_summary`. Mỗi ngày có giá trị `avg_aqi` khác `NULL` có trọng số như nhau, dù số lượng quan sát giữa các ngày có thể khác nhau. Nếu một địa phương không có giá trị AQI nào trong tháng, địa phương đó không được xếp hạng.
+
+##### Data Quality Testing
+
+Các phép kiểm tra trên `stg_air_quality` ở mục 4.1 được tái sử dụng và bổ sung thêm những phép kiểm tra dành cho Fact, Dimension và Analytical Models. Sau khi các bảng được tạo, chúng ta thực thi các phép kiểm tra tại Silver và Gold Candidate từ thư mục `air_quality_dq`.
+
+```bash
+uv run --env-file ../.env dbt test --target pipeline
+```
+
+**[Insert Figure: dbt Pipeline Test Results]**
+
+| Layer | Quality Checks | Purpose | PASS | WARN | Total |
+|---|---|---|---:|---:|---:|
+| Silver | Completeness | Phát hiện giá trị thiếu ở các cột cần kiểm tra. | 9 | 1 | 10 |
+| Silver | Uniqueness | Phát hiện khóa Dimension hoặc quan sát bị trùng lặp. | 5 | 0 | 5 |
+| Silver | Referential Integrity | Kiểm tra các khóa trong Fact có tồn tại trong Dimension tương ứng hay không. | 4 | 0 | 4 |
+| Silver | Data Reconciliation | Đối chiếu dữ liệu giữa Staging và Fact để phát hiện sai lệch trong quá trình biến đổi. | 1 | 0 | 1 |
+| Gold Candidate | Data Reconciliation & Business Rules | Đối chiếu số liệu tổng hợp với dữ liệu chi tiết và kiểm tra thứ hạng có phù hợp với giá trị AQI dùng để xếp hạng hay không. | 3 | 0 | 3 |
+| **Total** | | | **22** | **1** | **23** |
+
+Ở Silver, phép kiểm tra `not_null` trên cột `aqi_index` của `stg_air_quality` tiếp tục phát hiện 482 bản ghi thiếu AQI. Để duy trì chính sách *non-blocking* đã áp dụng tại Ingestion, chúng ta cấu hình [`severity: warn`](../air_quality_dq/models/schema.yml) cho phép kiểm tra này trong dbt, do đó kết quả thực thi là `WARN`. Bên cạnh đó, phép kiểm tra [assert_fact_matches_staging](../air_quality_dq/tests/assert_fact_matches_staging.sql) đối chiếu dữ liệu theo cả hai chiều giữa `stg_air_quality` và `fact_aqi` để phát hiện sai lệch trong quá trình tạo bảng Fact.
+
+Tại Gold Candidate, các phép kiểm tra tập trung vào kết quả tổng hợp. Chẳng hạn, [assert_station_completeness](../air_quality_dq/tests/assert_station_completeness.sql) tính lại số quan sát, số quan sát thiếu AQI và tỷ lệ quan sát có AQI của từng trạm theo tháng từ `fact_aqi`, sau đó đối chiếu với `station_summary`. Một trạm có thể có Completeness Rate dưới 100% và vẫn đạt phép kiểm tra này nếu model thống kê đúng tình trạng thiếu AQI của trạm.
+
+##### Quality Results Store
+
+Khi các phép kiểm tra được thực thi tại nhiều giai đoạn bằng những công cụ khác nhau, việc lưu trữ kết quả riêng lẻ khiến chúng ta khó đối chiếu chất lượng của cùng một lô dữ liệu trong quá trình xử lý. Chẳng hạn, khi phát hiện một vi phạm tại Silver, chúng ta cần đối chiếu với kết quả kiểm tra đầu vào để biết vấn đề đã được ghi nhận từ trước hay chưa. Trong bài thực hành này, kết quả của Great Expectations và dbt được lưu tập trung trong bảng `quality_results.validation_runs` trên PostgreSQL.
+
+Các kết quả kiểm tra thuộc cùng một lần chạy pipeline có chung `pipeline_run_id`. Khi chạy lại `dbt test` trên cùng lô dữ liệu, mỗi lần thực thi được phân biệt bằng một `execution_id` riêng. Bảng dưới đây tổng hợp kết quả đánh giá chất lượng (`status`) tại bốn giai đoạn của lần chạy đang xét. Đối với DQ-003 tại Silver, kết quả được thống kê là `FAIL` theo tiêu chí chất lượng đã xác định, còn trạng thái `WARN` do dbt trả về được lưu riêng trong `dbt_status`.
+
+| Stage | Tool | PASS | FAIL | Total |
+|---|---|---:|---:|---:|
+| Pre-remediation | GX | 4 | 4 | 8 |
+| Post-remediation | GX | 7 | 1 | 8 |
+| Silver | dbt | 19 | 1 | 20 |
+| Gold Candidate | dbt | 3 | 0 | 3 |

@@ -13,4 +13,8 @@ models:
 
       - name: aqi_index
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                severity: "{{ 'warn' if target.name == 'pipeline' else 'error' }}"
+                meta:
+                  rule_id: DQ-003

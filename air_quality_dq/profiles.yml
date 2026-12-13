@@ -6,3 +6,26 @@ air_quality_dq:
       path: air_quality_41.duckdb
       schema: main
       threads: 1
+
+    pipeline:
+      type: duckdb
+      path: ":memory:"
+      database: pg
+      schema: silver
+      threads: 1
+      settings:
+        TimeZone: UTC
+      extensions:
+        - postgres
+      secrets:
+        - name: air_quality_pg
+          type: postgres
+          host: "127.0.0.1"
+          port: "{{ env_var('POSTGRES_PORT', '5433') }}"
+          user: air_quality
+          password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      attach:
+        - path: "dbname=air_quality_dq"
+          type: postgres
+          alias: pg
+          secret: air_quality_pg
