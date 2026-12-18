@@ -1,9 +1,10 @@
 {{ config(enabled=target.name == 'pipeline') }}
 
 WITH expected AS (
-    SELECT city_key, date_key AS observation_date, COUNT(*) AS total, COUNT(aqi_index) AS valid_aqi
-    FROM {{ ref('fact_aqi') }}
-    GROUP BY city_key, date_key
+    SELECT s.city_key, f.date_key AS observation_date, COUNT(*) AS total, COUNT(f.aqi_index) AS valid_aqi
+    FROM {{ ref('fact_aqi') }} AS f
+    LEFT JOIN {{ ref('dim_station') }} AS s USING (station_id)
+    GROUP BY s.city_key, f.date_key
 )
 SELECT city_key, observation_date
 FROM expected

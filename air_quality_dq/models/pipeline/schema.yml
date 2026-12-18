@@ -1,14 +1,14 @@
 version: 2
 
 models:
-  - name: dim_city
-    columns:
-      - name: city_key
-        data_tests: [unique, not_null]
   - name: dim_station
     columns:
       - name: station_id
         data_tests: [unique, not_null]
+      - name: city_key
+        data_tests: [not_null]
+      - name: city_name
+        data_tests: [not_null]
   - name: dim_date
     columns:
       - name: date_key
@@ -19,13 +19,19 @@ models:
         data_tests: [unique, not_null]
   - name: fact_aqi
     columns:
-      - name: city_key
+      - name: aqi_index
         data_tests:
-          - not_null
-          - relationships:
+          - elementary.column_anomalies:
               arguments:
-                to: ref('dim_city')
-                field: city_key
+                column_anomalies: [not_null_percent]
+                timestamp_column: date_key
+                time_bucket: {period: month, count: 1}
+                exclude_detection_period_from_training: true
+                # Historical window and final calendar month come from monitor_monthly.
+              config:
+                enabled: "{{ var('enable_monthly_monitoring', false) }}"
+                tags: [quality_monitoring]
+                severity: warn
       - name: station_id
         data_tests:
           - relationships:

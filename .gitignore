@@ -223,3 +223,5 @@ __marimo__/
 .streamlit/secrets.toml
 
 /data/
+/reports/
+/air_quality_dq/dbt_packages/

@@ -8,7 +8,6 @@ SELECT
     observation_time,
     local_time::DATE AS date_key,
     HOUR(local_time) AS hour_key,
-    city_key,
     aqi_index,
     dominant_pollutant,
     pm25, pm10, co, no2, o3, so2,

@@ -4,7 +4,7 @@
     {% endif %}
 
     {% set stages = {} %}
-    {% for result in results if result.node.resource_type == 'test' %}
+    {% for result in results if result.node.resource_type == 'test' and 'quality_monitoring' not in result.node.tags %}
         {% set node = result.node %}
         {% set models = [] %}
         {% set schemas = [] %}
@@ -36,6 +36,15 @@
         {{ return('') }}
     {% endif %}
 
+    {% set expected_tests = [] %}
+    {% for node in graph.nodes.values() if node.resource_type == 'test' and node.config.enabled and 'quality_monitoring' not in node.tags %}
+        {% set pipeline_models = [] %}
+        {% for model in node.depends_on.nodes if model.startswith('model.') and graph.nodes[model].schema in ['silver', 'gold_candidate'] %}
+            {% do pipeline_models.append(model) %}
+        {% endfor %}
+        {% if pipeline_models %}{% do expected_tests.append(node.unique_id) %}{% endif %}
+    {% endfor %}
+
     {# Require one shared batch in both Silver tables and its accepted GX record. #}
     {% set statement %}
         WITH batch AS (
@@ -58,7 +67,15 @@
             ((SELECT pipeline_run_id FROM accepted), '{{ invocation_id }}', 'dbt',
              '{{ stage }}', (SELECT dataset FROM accepted), 'air_quality_pipeline_v2',
              '{{ run_started_at.isoformat() }}', 'RECORDED',
-             '{{ tojson(tests) | replace("'", "''") }}'::jsonb)
+             jsonb_build_object(
+                 'tests', '{{ tojson(tests) | replace("'", "''") }}'::jsonb,
+                 'expected_tests', '{{ tojson(expected_tests) | replace("'", "''") }}'::jsonb,
+                 'candidate_versions', (
+                     SELECT jsonb_object_agg(c.relname, pg_relation_filenode(c.oid))
+                     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                     WHERE n.nspname = 'gold_candidate' AND c.relname IN
+                         ('aqi_daily_summary', 'station_summary', 'aqi_city_ranking')
+                 )))
             {% if not loop.last %},{% endif %}
         {% endfor %}
         ON CONFLICT (pipeline_run_id, tool, execution_id, stage) DO NOTHING

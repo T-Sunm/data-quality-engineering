@@ -1,0 +1,33 @@
+version: 2
+
+data_tests:
+  - name: assert_city_ranking
+    description: >-
+      Each city appears once per month. Cities with higher average daily AQI
+      rank first. Ties share a rank without gaps, and cities with no AQI
+      readings remain unranked.
+
+  - name: assert_daily_aqi
+    description: >-
+      Daily observation and AQI counts for each city must match the fact table.
+      The average must fall between the daily minimum and maximum and be null
+      only when no AQI readings are available.
+
+  - name: assert_fact_matches_staging
+    description: >-
+      Staging and fact must contain the same observations for each pipeline run,
+      including station IDs, timestamps, AQI values and duplicate counts.
+
+  - name: assert_station_city_consistent
+    description: >-
+      Every observation for a station must have the same non-null city key.
+
+  - name: assert_station_completeness
+    description: >-
+      Each station's monthly observation count, missing AQI count and
+      completeness percentage must match the fact table. Completeness is the
+      percentage of observations with an AQI value, rounded to two decimal places.
+
+  - name: assert_unique_station_time
+    description: >-
+      A station can have at most one observation at a given timestamp.

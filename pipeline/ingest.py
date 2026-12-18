@@ -51,7 +51,8 @@ def ingest(conn, run_id, path=INPUT):
         cleaned, remediation_counts = remediate(prepared)
         if cleaned.empty:
             raise ValueError("No usable observations remain after remediation")
-        results = assess(cleaned)
+        from pipeline.report_gx import reporting_context
+        results = assess(cleaned, docs_context=reporting_context())
         passed = {row["rule_id"] for row in results if row["status"] == "PASS"}
         decision = "ACCEPTED" if MANDATORY <= passed else "BLOCKED"
     except Exception as exc:

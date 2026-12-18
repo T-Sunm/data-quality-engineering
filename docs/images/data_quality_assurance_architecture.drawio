@@ -1,6 +1,6 @@
 <mxfile host="Electron" compressed="false">
   <diagram id="dq-architecture" name="Data Quality Architecture">
-    <mxGraphModel dx="720" dy="404" grid="1" gridSize="5" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1200" pageHeight="440" background="#ffffff" math="0" shadow="0">
+    <mxGraphModel dx="865" dy="486" grid="1" gridSize="5" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1200" pageHeight="440" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />

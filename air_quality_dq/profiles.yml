@@ -1,3 +1,16 @@
+elementary:
+  target: pipeline
+  outputs:
+    pipeline:
+      type: duckdb
+      path: ":memory:"
+      database: observability
+      schema: elementary
+      threads: 1
+      attach:
+        - path: "{{ env_var('DQ_REPORT_DB', 'D:/AIO/Project/data-quality-engineering/reports/elementary.duckdb') }}"
+          alias: observability
+
 air_quality_dq:
   target: dev
   outputs:
@@ -25,7 +38,10 @@ air_quality_dq:
           user: air_quality
           password: "{{ env_var('POSTGRES_PASSWORD') }}"
       attach:
+        - path: "{{ env_var('DQ_REPORT_DB', 'D:/AIO/Project/data-quality-engineering/reports/elementary.duckdb') }}"
+          alias: observability
         - path: "dbname=air_quality_dq"
           type: postgres
           alias: pg
           secret: air_quality_pg
+

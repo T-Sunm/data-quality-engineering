@@ -6,7 +6,7 @@ import great_expectations as gx
 import pandas as pd
 
 
-def assess(prepared):
+def build_rules(prepared):
     profile = prepared.drop(columns=['_station_id', '_observation_time'])
     station = prepared['_station_id']
     times = prepared['_observation_time']
@@ -21,7 +21,7 @@ def assess(prepared):
     first = pd.Series(False, index=profile.index)
     first.loc[usable] = ~keys.loc[usable].duplicated()
     all_rows = pd.Series(True, index=profile.index)
-    rules = {
+    return {
         'DQ-001': (all_rows, profile['Station ID'].notna()),
         'DQ-002': (all_rows, complete),
         'DQ-003': (all_rows, profile['AQI index'].notna()),
@@ -31,6 +31,9 @@ def assess(prepared):
         'DQ-007': (both, same),
         'DQ-008': (usable, first),
     }
+
+
+def validate_rules(profile, rules):
     context = gx.get_context(mode='ephemeral')
     source = context.data_sources.add_pandas(name='air_quality_pandas')
     asset = source.add_dataframe_asset(name='air_quality_input')
@@ -51,14 +54,39 @@ def assess(prepared):
     suite = context.suites.add(suite)
     definition = context.validation_definitions.add(gx.ValidationDefinition(name='air_quality_input_validation', data=batch, suite=suite))
     validation = definition.run(batch_parameters={'dataframe': data})
-    outcomes = {r.expectation_config.meta['rule_id']: bool(r.success) for r in validation.results}
+    return {r.expectation_config.meta['rule_id']: bool(r.success) for r in validation.results}
+
+
+def evaluate_results(rules, outcomes):
     rows = []
     for rule_id, (eligible, passed) in rules.items():
         total = int(eligible.sum())
         good = int((eligible & passed).sum())
         metric = good / total * 100 if total else None
-        rows.append({'rule_id': rule_id, 'eligible_count': total, 'passed_count': good, 'metric_pct': round(metric, 2) if metric is not None else None, 'threshold_pct': 100.0, 'quality_gap_pct': round(100 - metric, 2) if metric is not None else None, 'gx_success': outcomes[rule_id], 'status': 'N/A' if not total else 'PASS' if outcomes[rule_id] and metric >= 100 else 'FAIL'})
+        if not total:
+            status = 'N/A'
+        elif outcomes[rule_id] and metric >= 100:
+            status = 'PASS'
+        else:
+            status = 'FAIL'
+
+        rows.append({
+            'rule_id': rule_id,
+            'eligible_count': total,
+            'passed_count': good,
+            'metric_pct': round(metric, 2) if total else None,
+            'threshold_pct': 100.0,
+            'quality_gap_pct': round(100 - metric, 2) if total else None,
+            'gx_success': outcomes[rule_id],
+            'status': status,
+        })
     return rows
+
+
+def assess(prepared):
+    rules = build_rules(prepared)
+    outcomes = validate_rules(prepared, rules)
+    return evaluate_results(rules, outcomes)
 
 
 def save_assessment(rows, output_dir, scope):

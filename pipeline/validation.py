@@ -2,7 +2,7 @@ import great_expectations as gx
 import pandas as pd
 
 
-def assess(prepared):
+def assess(prepared, *, docs_context=None):
     profile = prepared.drop(columns=["_station_id", "_observation_time"])
     station = prepared["_station_id"]
     times = prepared["_observation_time"]
@@ -27,7 +27,7 @@ def assess(prepared):
         "DQ-007": (both, same),
         "DQ-008": (usable, first),
     }
-    context = gx.get_context(mode="ephemeral")
+    context = docs_context or gx.get_context(mode="ephemeral")
     source = context.data_sources.add_pandas(name="air_quality_pandas")
     asset = source.add_dataframe_asset(name="air_quality_input")
     batch = asset.add_batch_definition_whole_dataframe(name="whole_input")
@@ -51,7 +51,16 @@ def assess(prepared):
         data=batch,
         suite=context.suites.add(suite),
     ))
-    validation = definition.run(batch_parameters={"dataframe": data})
+    if docs_context is None:
+        validation = definition.run(batch_parameters={"dataframe": data})
+    else:
+        checkpoint = context.checkpoints.add(gx.Checkpoint(
+            name="air_quality_reporting", validation_definitions=[definition],
+            actions=[gx.checkpoint.actions.UpdateDataDocsAction(name="update_docs")],
+            result_format={"result_format": "SUMMARY"},
+        ))
+        checkpoint_result = checkpoint.run(batch_parameters={"dataframe": data})
+        validation = next(iter(checkpoint_result.run_results.values()))
     outcomes = {item.expectation_config.meta["rule_id"]: bool(item.success) for item in validation.results}
     results = []
     for rule_id, (eligible, passed) in rules.items():

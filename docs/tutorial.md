@@ -4,27 +4,36 @@ Trong Data Engineering, một Data Pipeline có thể thực thi thành công nh
 
 Để đáp ứng các yêu cầu về chất lượng, chúng ta cần đưa việc đánh giá, kiểm soát và cải thiện dữ liệu vào quá trình thiết kế và vận hành hệ thống. Đây là cách tiếp cận của **Data Quality Engineering**, bắt đầu từ việc cụ thể hóa các yêu cầu chất lượng thành những tiêu chí có thể đo lường và kiểm tra. Các phép kiểm tra phù hợp được tích hợp tại những điểm kiểm soát trong Data Pipeline, với kết quả được lưu lại để theo dõi chất lượng qua các lần chạy.
 
-*[Overview Diagram]*
+![Overview Diagram](images/overview.png)
 
 Thông qua kết quả kiểm tra, chúng ta có thể xác định những vấn đề cần được khắc phục và tìm hiểu nguyên nhân khiến dữ liệu không đáp ứng yêu cầu. Thay vì chỉ sửa những sai sót hiện có, việc cải thiện chất lượng còn hướng đến ngăn ngừa các vấn đề tương tự tái diễn, đồng thời đánh giá lại dữ liệu để xác nhận những biện pháp đã áp dụng mang lại kết quả mong muốn.
 
+### Yêu cầu chuẩn bị
+
+Trước khi thực hành, bạn cần chuẩn bị môi trường để kiểm tra và theo dõi chất lượng dữ liệu. Bạn có thể tham khảo hướng dẫn cài đặt trong tài liệu chính thức của từng công cụ.
+
+- **uv** để quản lý Python 3.14 trở lên và cài đặt các thư viện của dự án.
+- **Great Expectations (GX), dbt với DuckDB và Elementary** để kiểm tra và giám sát chất lượng dữ liệu.
+- **Docker và Docker Compose** để chạy PostgreSQL, nơi lưu các bảng dữ liệu và kết quả kiểm tra chất lượng.
+- **Mã nguồn của tutorial:** Tải mã nguồn ở phần [Phụ lục](#phụ-lục) về máy. Mặc định, chúng ta chạy các lệnh từ thư mục gốc của repository.
+
 ## 2. Data Quality Requirements and Specification
 
-Để đánh giá chất lượng dữ liệu, trước hết chúng ta cần hiểu dữ liệu được sử dụng vào mục đích gì và cần đáp ứng những yêu cầu nào. Từ đó, chúng ta có thể xác định những khía cạnh chất lượng cần quan tâm và xây dựng các tiêu chí cụ thể để đo lường, kiểm tra mức độ đáp ứng của dữ liệu.
+Để đánh giá chất lượng dữ liệu, trước hết chúng ta cần biết dữ liệu được dùng vào việc gì. Từ mục đích sử dụng, chúng ta xác định các yêu cầu về chất lượng dữ liệu, cách đo lường và tiêu chí đánh giá.
 
 ### 2.1. Data Quality Requirements and Standards
 
 #### Data Quality Requirements
 
-Ngay cả khi sử dụng cùng một tập dữ liệu, các nhóm người dùng có thể có những kỳ vọng khác nhau về chất lượng. Chẳng hạn, hệ thống giám sát theo thời gian thực thường có yêu cầu về độ trễ dữ liệu khác với hệ thống báo cáo định kỳ. Những khác biệt về nhu cầu nghiệp vụ (Business Requirements) là cơ sở để xác định các yêu cầu chất lượng tương ứng.
+Cùng sử dụng dữ liệu quan trắc, nhóm giám sát theo thời gian thực cần nhận kết quả đo sớm hơn nhóm lập báo cáo định kỳ. Sự khác biệt về nhu cầu nghiệp vụ (Business Requirements) này ảnh hưởng đến độ trễ mà mỗi nhóm có thể chấp nhận.
 
 **Data Quality Requirements**
 
 > Là tập hợp các yêu cầu về đặc tính và mức chất lượng mà dữ liệu cần đáp ứng để phù hợp với mục đích sử dụng.
 
-*[Figure 1. Defining Data Quality Requirements]*
+[Defining Data Quality Requirements (PDF)](images/defining-data-quality-requirements.pdf)
 
-Để xác định các yêu cầu chất lượng phù hợp, chúng ta cần hiểu ngữ cảnh (Data Context) và đặc điểm của dữ liệu (Data Characteristics) thông qua các thông tin mô tả (Metadata) như ý nghĩa, nguồn gốc và cấu trúc. Trong đó, **Data Grain** cho biết mỗi bản ghi đại diện cho điều gì, còn **Critical Data Elements (CDEs)** là những thành phần dữ liệu có ảnh hưởng đáng kể đến hoạt động nghiệp vụ hoặc kết quả phân tích, thường được ưu tiên khi kiểm soát chất lượng.
+Thông tin về nguồn gốc, cấu trúc và ý nghĩa của dữ liệu (Metadata) giúp chúng ta hiểu mỗi bản ghi đại diện cho điều gì (**Data Grain**). Từ đó, chúng ta xác định những trường nào cần ưu tiên kiểm tra vì chúng ảnh hưởng trực tiếp đến hoạt động nghiệp vụ hoặc kết quả phân tích. Những trường này được gọi là **Critical Data Elements (CDEs)**.
 
 #### Data Standards
 
@@ -34,17 +43,13 @@ Khi tích hợp dữ liệu từ nhiều hệ thống, cùng một thông tin c�
 
 > Là tập hợp các quy ước và yêu cầu được thống nhất về cách định nghĩa, cấu trúc, biểu diễn và sử dụng dữ liệu.
 
-Các tiêu chuẩn có thể xuất phát từ quy ước nội bộ của tổ chức, tiêu chuẩn ngành hoặc những quy định có liên quan và là một trong những căn cứ để xác định yêu cầu chất lượng. Khi dữ liệu được trao đổi giữa bên cung cấp (Data Producer) và bên sử dụng (Data Consumer), các yêu cầu và tiêu chuẩn có thể được thống nhất thông qua một thỏa thuận gọi là **Data Contract**.
+Các tiêu chuẩn dữ liệu có thể xuất phát từ quy ước nội bộ, tiêu chuẩn ngành hoặc các quy định liên quan. Khi trao đổi dữ liệu, bên cung cấp (Data Producer) và bên sử dụng (Data Consumer) có thể thống nhất các yêu cầu và tiêu chuẩn trong **Data Contract**. Thỏa thuận này cũng quy định trách nhiệm của mỗi bên khi dữ liệu không đạt yêu cầu hoặc khi cấu trúc dữ liệu thay đổi.
 
-*[Figure 2. Data Quality Requirements, Standards and Contract]*
-
-Thỏa thuận này giúp các bên hiểu rõ trách nhiệm của mình và có cơ sở phối hợp khi dữ liệu không đáp ứng yêu cầu hoặc khi cấu trúc dữ liệu thay đổi.
+[Data Quality Requirements, Standards and Contract (PDF)](images/data-quality-requirements-standards-contract.pdf)
 
 #### Applying to the Air Quality Dataset
 
-Để áp dụng những kiến thức trên, chúng ta sử dụng Air Quality Dataset, một tập dữ liệu quan trắc chất lượng không khí tại các trạm ở Việt Nam. Với mục tiêu phân tích sự thay đổi của chỉ số chất lượng không khí (Air Quality Index – AQI) theo từng trạm và thời gian, Station ID, Observation Time và AQI index được xem là các CDEs, còn grain mong muốn của dữ liệu phân tích là một quan sát tại một trạm vào một thời điểm cụ thể.
-
-Từ đó, chúng ta có thể xác định các yêu cầu chất lượng và tiêu chuẩn mong muốn đối với dữ liệu sau khi chuẩn hóa:
+Trong tutorial này, chúng ta sử dụng Air Quality Dataset để phân tích sự thay đổi của chỉ số chất lượng không khí (Air Quality Index, viết tắt là AQI) theo thời gian tại từng trạm quan trắc ở Việt Nam. Mỗi bản ghi sau khi chuẩn hóa cần đại diện cho một quan sát tại một trạm vào một thời điểm cụ thể. Vì vậy, chúng ta chọn `Station ID`, `Observation Time` và `AQI index` làm các CDEs và dùng tổ hợp mã trạm và thời điểm quan trắc để phân biệt các quan sát.
 
 | Data Element | Quality Requirement | Data Standard |
 |---|---|---|
@@ -55,17 +60,15 @@ Từ đó, chúng ta có thể xác định các yêu cầu chất lượng và 
 
 ### 2.2. Data Quality Dimensions
 
-Một tập dữ liệu có thể chứa đầy đủ thông tin cần thiết nhưng vẫn tồn tại những giá trị sai lệch hoặc các bản ghi trùng lặp. Vì vậy, khi đánh giá chất lượng dữ liệu, chúng ta cần xem xét nhiều khía cạnh thay vì chỉ dựa trên một đặc tính riêng lẻ.
+Một bản ghi có thể có đủ mã trạm, thời điểm quan trắc và AQI nhưng vẫn trùng với một bản ghi khác. Nếu chỉ kiểm tra các trường có bị thiếu hay không, chúng ta sẽ bỏ sót những quan sát được ghi nhận nhiều lần.
 
 **Data Quality Dimensions**
 
 > Là những khía cạnh có thể được đo lường để đánh giá chất lượng dữ liệu.
 
-Chúng ta sẽ tập trung vào sáu Data Quality Dimensions phổ biến:
+[Six Data Quality Dimensions (PDF)](images/data-quality-dimensions.pdf)
 
-*[Figure 3. Six Data Quality Dimensions]*
-
-Dựa trên các yêu cầu và tiêu chuẩn ở mục 2.1, chúng ta có thể xem xét từng dimension trong ngữ cảnh của Air Quality Dataset:
+Cùng một trường dữ liệu có thể được đánh giá theo nhiều khía cạnh. Chẳng hạn, `Station ID` cần có giá trị để xác định trạm quan trắc (Completeness) và giá trị đó phải chuyển được sang số nguyên theo tiêu chuẩn ở mục 2.1 (Validity).
 
 | Dimension | Description | Example |
 |---|---|---|
@@ -76,21 +79,19 @@ Dựa trên các yêu cầu và tiêu chuẩn ở mục 2.1, chúng ta có thể
 | **Uniqueness** | Tính duy nhất của dữ liệu theo Data Grain đã xác định | Kiểm tra tính duy nhất của tổ hợp Station ID và Observation Time trong dữ liệu phân tích. |
 | **Timeliness** | Mức độ kịp thời của dữ liệu so với nhu cầu sử dụng | Kiểm tra dữ liệu có được cung cấp kịp thời theo nhu cầu phân tích hay không. |
 
-Để phân biệt **Validity** với **Accuracy**, cần lưu ý rằng một giá trị AQI có thể hợp lệ về kiểu dữ liệu nhưng vẫn sai so với kết quả quan sát.
+Một giá trị AQI có thể chuyển được sang kiểu số và đạt yêu cầu về Validity. Để đánh giá Accuracy, chúng ta còn cần đối chiếu giá trị đó với kết quả quan trắc từ một nguồn đáng tin cậy. Tương tự, để đánh giá Timeliness, chúng ta cần biết thời điểm cung cấp dữ liệu và độ trễ mà người dùng chấp nhận. Với thông tin hiện có trong Air Quality Dataset, chúng ta tập trung đo lường bốn khía cạnh gồm Completeness, Validity, Consistency và Uniqueness.
 
 ### 2.3. Data Quality Measurement and Rules
 
-Sau khi lựa chọn các dimensions cần quan tâm, chúng ta cần xác định cách đo lường chất lượng và những điều kiện mà dữ liệu phải đáp ứng.
+Khi phát hiện một số bản ghi thiếu `Station ID`, chúng ta cần biết có bao nhiêu bản ghi bị ảnh hưởng. Để so sánh các batch có số lượng bản ghi khác nhau, chúng ta dùng tỷ lệ bản ghi có mã trạm.
 
 **Data Quality Measurement**
 
 > Là quá trình sử dụng các phép đo và chỉ số để định lượng chất lượng dữ liệu.
 
-*[Figure 4. Data Quality Measurement]*
+[Data Quality Measurement (PDF)](images/data-quality-measurement.pdf)
 
-Data Quality Measures là những giá trị thu được từ việc đo lường dữ liệu, chẳng hạn số lượng bản ghi hoặc số giá trị thiếu. Data Quality Metrics là những chỉ số được lựa chọn hoặc xây dựng từ các Measures để đánh giá một khía cạnh chất lượng cụ thể.
-
-Xét năm bản ghi minh họa cho việc đo lường Completeness của Station ID trong Air Quality Dataset:
+Tổng số bản ghi và số bản ghi có mã trạm là hai ví dụ về **Data Quality Measures**. Từ những số đếm này, chúng ta có thể tính các chỉ số chất lượng (**Data Quality Metrics**), chẳng hạn như tỷ lệ bản ghi có mã trạm (Completeness Rate) trong mẫu năm bản ghi dưới đây.
 
 | Record | Station ID |
 |---|---|
@@ -100,11 +101,11 @@ Xét năm bản ghi minh họa cho việc đo lường Completeness của Statio
 | 4 | 13012 |
 | 5 | NULL |
 
-Trong ví dụ này, số bản ghi có Station ID (3) và tổng số bản ghi (5) là các Measures được sử dụng để tính Metric tương ứng:
+Trong năm bản ghi, ba bản ghi có `Station ID`. Khi tính Completeness Rate, chúng ta tính cả hai bản ghi thiếu mã trạm vào mẫu số.
 
 **Completeness Rate = (3 / 5) × 100% = 60%**
 
-Tùy thuộc vào dimension và phạm vi dữ liệu cần đánh giá, chúng ta có thể xây dựng các Metrics với phương pháp tính khác nhau:
+Khi kiểm tra mã trạm có chuyển được sang số nguyên hay không, chúng ta chỉ xét ba bản ghi có `Station ID`. Cả ba mã đều chuyển được nên Validity Rate đạt 100% (3/3). Hai bản ghi thiếu mã trạm đã được tính vào phép đo Completeness.
 
 | Metric | Calculation |
 |---|---|
@@ -113,40 +114,34 @@ Tùy thuộc vào dimension và phạm vi dữ liệu cần đánh giá, chúng 
 | Consistency Rate | Số bản ghi có thông tin nhất quán / Số bản ghi đủ điều kiện đối chiếu × 100% |
 | Uniqueness Rate | Số tổ hợp khóa phân biệt / Số bản ghi có khóa hợp lệ × 100% |
 
-Phạm vi đo lường ảnh hưởng trực tiếp đến cách diễn giải kết quả. Chẳng hạn, việc loại các giá trị thiếu khỏi phạm vi đo Validity Rate giúp chúng ta phân biệt vấn đề về tính hợp lệ với Completeness. Khi không có bản ghi nào thuộc phạm vi đo lường, Metric tương ứng không có giá trị xác định.
-
-Kết quả đo lường cho biết mức chất lượng hiện tại, nhưng chưa cho biết liệu mức chất lượng đó có đáp ứng yêu cầu sử dụng hay không.
+Nếu cả năm bản ghi đều thiếu `Station ID`, Completeness Rate sẽ bằng 0%, còn Validity Rate sẽ không xác định vì không có mã trạm nào để kiểm tra. Với mẫu ban đầu, Completeness Rate đạt 60%. Để biết tỷ lệ này có đáp ứng nhu cầu sử dụng hay không, chúng ta cần xác định tỷ lệ tối thiểu các bản ghi phải có mã trạm.
 
 **Data Quality Rules**
 
 > Là những điều kiện được xác định dựa trên các yêu cầu và tiêu chuẩn chất lượng mà dữ liệu cần đáp ứng.
 
-Một Rule có thể xác định điều kiện trên từng bản ghi, chẳng hạn Station ID không được thiếu, hoặc trên toàn bộ tập dữ liệu thông qua một Metric. Khi đánh giá dựa trên Metrics, chúng ta có thể xác định mức chất lượng mong muốn (Target) và giới hạn chấp nhận (Threshold). Tùy thuộc vào yêu cầu sử dụng, Threshold có thể bằng Target hoặc cho phép một mức sai lệch nhất định. Hãy xét một ví dụ đánh giá Completeness Rate với Target và Threshold được giả định như sau:
+Ở cấp độ bản ghi, chúng ta có thể yêu cầu `Station ID` không được để trống. Ở cấp độ tập dữ liệu, chúng ta so sánh Completeness Rate với ngưỡng chấp nhận (Threshold). Chẳng hạn, nếu ngưỡng này là 100% thì mẫu trên không đạt yêu cầu. Tùy theo nhu cầu sử dụng, ngưỡng chấp nhận có thể bằng hoặc thấp hơn tỷ lệ mà chúng ta muốn đạt được (Target).
 
-*[Figure 5. Data Quality Rule Evaluation]*
+[Data Quality Rule Evaluation (PDF)](images/data-quality-rule-evaluation.pdf)
 
----
-
-Cùng một yêu cầu chất lượng có thể được kiểm tra nhiều lần hoặc bằng những công cụ khác nhau, vì vậy chúng ta cần thống nhất các tiêu chí đánh giá ngay từ đầu.
+Nếu một công cụ đếm cả chuỗi rỗng khi thống kê số bản ghi có mã trạm, còn công cụ khác coi chuỗi rỗng là giá trị thiếu, hai công cụ có thể trả về hai tỷ lệ Completeness khác nhau trên cùng một tập dữ liệu. Để kết quả nhất quán, chúng ta cần thống nhất cách nhận diện giá trị thiếu, phạm vi tính tỷ lệ và ngưỡng chấp nhận.
 
 **Data Quality Specification**
 
 > Là bản đặc tả ghi nhận các yêu cầu chất lượng, phạm vi áp dụng, điều kiện kiểm tra, phương pháp đo lường và tiêu chí chấp nhận đối với dữ liệu.
 
-Dựa trên các yêu cầu, tiêu chuẩn và dimensions đã xác định, chúng ta xây dựng Data Quality Specification ban đầu cho Air Quality Dataset, trong đó mỗi Rule được gán một mã định danh (Rule ID) để liên kết với các phép kiểm tra và kết quả đánh giá tương ứng.
+Với Air Quality Dataset, chúng ta áp dụng tám quy tắc cho dữ liệu đầu vào (Input) sau bước chuẩn bị dữ liệu, trước khi xử lý vi phạm hoặc loại bỏ bản ghi. Cả tám quy tắc đều có ngưỡng chấp nhận ban đầu là 100%. Mỗi quy tắc có một mã định danh (Rule ID) để chúng ta theo dõi kết quả qua các lần kiểm tra.
 
-Các Rules được áp dụng trên dữ liệu đầu vào (Input) sau khi đọc và chuẩn bị cho việc kiểm tra, trước khi khắc phục các vấn đề chất lượng hoặc loại bỏ bản ghi. Trong phạm vi bài toán này, chúng ta chọn ngưỡng chấp nhận ban đầu là 100% cho các Rules.
-
-| Rule ID | Scope | Data Element | Dimension | Rule | Metric | Threshold |
-|---|---|---|---|---|---|---|
-| DQ-001 | Input | Station ID | Completeness | Không thiếu mã trạm | Completeness Rate | 100% |
-| DQ-002 | Input | Observation Time | Completeness | Có đủ thông tin về thời gian và UTC offset | Completeness Rate | 100% |
-| DQ-003 | Input | AQI index | Completeness | Không thiếu giá trị AQI | Completeness Rate | 100% |
-| DQ-004 | Input | Station ID | Validity | Có thể chuyển đổi thành số nguyên | Validity Rate | 100% |
-| DQ-005 | Input | Observation Time | Validity | Có thể chuẩn hóa thành timestamp hợp lệ có thông tin múi giờ | Validity Rate | 100% |
-| DQ-006 | Input | AQI index | Validity | Có thể chuyển đổi thành giá trị số | Validity Rate | 100% |
-| DQ-007 | Input | Observation Time | Consistency | UTC offset trong hai trường thời gian thống nhất khi cả hai cùng chứa offset | Consistency Rate | 100% |
-| DQ-008 | Input | Observation Record | Uniqueness | Không trùng tổ hợp Station ID và Observation Time sau khi chuẩn hóa khóa | Uniqueness Rate | 100% |
+| Rule ID | Data Element | Dimension | Rule | Metric |
+|---|---|---|---|---|
+| DQ-001 | Station ID | Completeness | Không thiếu mã trạm | Completeness Rate |
+| DQ-002 | Observation Time | Completeness | Có đủ thông tin về thời gian và UTC offset | Completeness Rate |
+| DQ-003 | AQI index | Completeness | Không thiếu giá trị AQI | Completeness Rate |
+| DQ-004 | Station ID | Validity | Có thể chuyển đổi thành số nguyên | Validity Rate |
+| DQ-005 | Observation Time | Validity | Có thể chuẩn hóa thành timestamp hợp lệ có thông tin múi giờ | Validity Rate |
+| DQ-006 | AQI index | Validity | Có thể chuyển đổi thành giá trị số | Validity Rate |
+| DQ-007 | Observation Time | Consistency | UTC offset trong hai trường thời gian thống nhất khi cả hai cùng chứa offset | Consistency Rate |
+| DQ-008 | Observation Record | Uniqueness | Không trùng tổ hợp Station ID và Observation Time sau khi chuẩn hóa khóa | Uniqueness Rate |
 
 ## 3. Data Quality Assessment and Improvement
 
@@ -172,21 +167,9 @@ Các kỹ thuật này có thể được áp dụng ở cấp độ cột, nhi�
 
 #### Applying Data Profiling to the Air Quality Dataset
 
-Trong tutorial này, chúng ta sử dụng Python và Pandas để khảo sát Air Quality Dataset trước khi thực hiện đánh giá chất lượng bằng Great Expectations.
-
-Trước hết, import các thư viện cần thiết:
+Trong chương này, chúng ta chạy lần lượt các cell trong notebook của từng mục vì các đoạn mã có dấu `...` chỉ trích một phần nội dung. Đầu tiên, chúng ta mở `notebooks/air_quality_profiling.ipynb` và đọc CSV dưới dạng chuỗi để xem dữ liệu gốc biểu diễn các giá trị thiếu như thế nào.
 
 ```python
-from pathlib import Path
-import re
-import pandas as pd
-```
-
-Dữ liệu được đọc từ CSV và giữ nguyên các giá trị dưới dạng chuỗi nhằm khảo sát cách biểu diễn ban đầu, tránh việc chuyển đổi kiểu dữ liệu quá sớm che khuất những giá trị không hợp lệ.
-
-```python
-csv_path = Path("../data/historical_air_quality_2021_en.csv")
-
 df = pd.read_csv(
     csv_path,
     dtype="string",
@@ -200,18 +183,10 @@ profile = df.apply(
         ["", "-", "#NAME?"], pd.NA
     )
 )
-
-print("Rows:", len(df))
-print("Columns:", len(df.columns))
-print(df.columns.tolist())
-display(df.head())
+# ... Xem mã nguồn đầy đủ ở Phụ lục.
 ```
 
-Kết quả cho thấy CSV chứa **3.415 bản ghi và 21 trường dữ liệu**, bao gồm thông tin trạm quan trắc, chỉ số AQI, các phép đo chất ô nhiễm và thông tin thời gian. Khi xem các bản ghi đầu tiên, chúng ta cũng nhận thấy những cách biểu diễn cần chú ý như dấu `-`, chuỗi rỗng, `#NAME?` và các giá trị số có dấu phân cách hàng nghìn.
-
-Những ký hiệu thiếu dữ liệu được quy đổi thành `NA` trong biến `profile` để phục vụ thống kê, trong khi `df` vẫn giữ nguyên giá trị đã đọc từ CSV.
-
-Tiếp theo, chúng ta khảo sát số lượng giá trị thiếu và giá trị phân biệt trong từng cột:
+File CSV gồm **3.415 bản ghi và 21 trường dữ liệu** về trạm quan trắc, thời gian đo, chỉ số AQI và nồng độ các chất ô nhiễm. Trong những bản ghi đầu tiên, chúng ta thấy một số giá trị số có dấu phân cách hàng nghìn, còn dữ liệu thiếu được biểu diễn bằng chuỗi rỗng, dấu `-` hoặc `#NAME?`. Để đếm số giá trị thiếu và số giá trị phân biệt ở từng cột, chúng ta quy đổi các ký hiệu này thành `NA` trong `profile` và giữ nguyên giá trị gốc trong `df` để đối chiếu khi cần.
 
 ```python
 columns = pd.DataFrame({
@@ -222,8 +197,6 @@ columns = pd.DataFrame({
 columns["missing_rate_pct"] = (
     columns["missing_count"] / len(df) * 100
 )
-
-display(columns)
 ```
 
 Một số kết quả đáng chú ý:
@@ -236,11 +209,7 @@ Một số kết quả đáng chú ý:
 | PM2.5 | 1.231 | 36,05% |
 | PM10 | 1.527 | 44,71% |
 
-Bên cạnh đó, `Station ID` có **23 giá trị phân biệt**, cho thấy dữ liệu chứa thông tin của 23 mã trạm quan trắc.
-
-Các thống kê cho thấy giá trị thiếu xuất hiện ở cả những trường dùng để xác định quan sát và các trường chứa kết quả đo. Đây là những đặc điểm cần được xem xét khi đánh giá Completeness, đặc biệt đối với các CDEs đã xác định ở mục 2.1.
-
-Với các trường dữ liệu dạng số như `AQI index`, `PM2.5` và `PM10`, chúng ta tiếp tục khảo sát số lượng giá trị có thể chuyển đổi, giá trị nhỏ nhất, lớn nhất, trung bình và số trường hợp không chuyển đổi được:
+Cột `Station ID` có 23 mã trạm khác nhau. Giá trị thiếu xuất hiện ở cả các trường dùng để xác định từng quan sát và các trường chứa kết quả đo. Với `AQI index`, `PM2.5` và `PM10`, chúng ta còn cần đếm số giá trị không chuyển được sang kiểu số trước khi tính giá trị nhỏ nhất, lớn nhất và trung bình.
 
 ```python
 numeric_text = profile[
@@ -263,8 +232,6 @@ numeric_stats = numeric.agg([
 numeric_stats["unparseable_count"] = (
     numeric_text.notna() & numeric.isna()
 ).sum()
-
-display(numeric_stats)
 ```
 
 Kết quả profiling:
@@ -283,30 +250,10 @@ Các thống kê `count`, `min`, `max` và `mean` giúp chúng ta hiểu sơ b�
 
 Ở mục 2.1, chúng ta đã xác định grain mong muốn là một quan sát tại một trạm vào một thời điểm cụ thể. Do đó, cần khảo sát tổ hợp `Station ID` và `Observation Time` thay vì kiểm tra tính duy nhất của từng trường riêng lẻ.
 
-Trong CSV, thời gian được biểu diễn qua `Data Time S` và `Data Time Tz`. Vì một số giá trị đã chứa UTC offset ngay trong `Data Time S`, chúng ta cần chuẩn hóa thời điểm trước khi khảo sát các tổ hợp khóa trùng lặp.
+Để so sánh thời điểm quan trắc giữa các bản ghi, chúng ta chuyển thời gian về UTC. Hàm `parse_time()` ưu tiên UTC offset trong `Data Time S` và dùng `Data Time Tz` nếu thời điểm chưa kèm offset. Khi cả hai trường đều có offset, chúng ta sẽ kiểm tra xem chúng có khớp nhau hay không ở mục 3.2.
 
 ```python
-def parse_time(value, offset):
-    if pd.isna(value):
-        return pd.NaT
-
-    if re.search(r"(Z|[+-]\d{2}:\d{2})$", value):
-        text = value
-
-    elif pd.notna(offset) and re.fullmatch(
-        r"[+-]\d{2}:\d{2}", offset
-    ):
-        text = value + offset
-
-    else:
-        return pd.NaT
-
-    return pd.to_datetime(
-        text,
-        utc=True,
-        errors="coerce"
-    )
-
+# ... Xem mã nguồn đầy đủ ở Phụ lục.
 
 station = pd.to_numeric(
     profile["Station ID"],
@@ -339,12 +286,7 @@ usable = keys.notna().all(axis=1)
 duplicates = int(
     keys.loc[usable].duplicated().sum()
 )
-
-print("Source records:", len(df))
-print("Records without usable key:", int((~usable).sum()))
-print("Records with usable key:", int(usable.sum()))
-print("Excess records by station-time key:", duplicates)
-print("Unique station-time keys:", int(usable.sum()) - duplicates)
+# ... Xem mã nguồn đầy đủ ở Phụ lục.
 ```
 
 Kết quả khảo sát tổ hợp khóa:
@@ -357,11 +299,7 @@ Kết quả khảo sát tổ hợp khóa:
 | Bản ghi dư theo khóa trạm – thời điểm | 505 (19,26% của 2.622) |
 | Khóa trạm – thời điểm duy nhất | 2.117 |
 
-Kết quả cho thấy **793 bản ghi không tạo được khóa quan sát sử dụng được**, trong khi 505 bản ghi là những lần xuất hiện dư của các tổ hợp khóa đã có. Con số 793 bao gồm những trường hợp thiếu hoặc không thể chuẩn hóa thành phần khóa; phép khảo sát hiện tại chưa phân loại riêng từng nguyên nhân.
-
-Hàm `parse_time()` ưu tiên UTC offset trong `Data Time S` khi trường này đã chứa offset. Hàm chưa kiểm tra sự mâu thuẫn với `Data Time Tz` nếu cả hai cùng cung cấp thông tin múi giờ. Điều kiện nhất quán này sẽ được kiểm tra riêng trong Data Quality Assessment.
-
-Chúng ta lưu dữ liệu đã chuẩn bị cùng mã trạm và thời điểm quan sát đã chuẩn hóa để sử dụng trong các mục tiếp theo.
+Có 793 bản ghi thiếu mã trạm hoặc thời điểm quan trắc, hoặc có giá trị ở một trong hai trường mà chúng ta chưa chuẩn hóa được. Trong 2.622 bản ghi có khóa hợp lệ, 505 bản ghi trùng khóa với một bản ghi trước đó. Chúng ta lưu cả mã trạm và thời điểm đã chuẩn hóa cùng dữ liệu trong `profile` để kiểm tra từng trường hợp ở các bước sau.
 
 ```python
 prepared = profile.assign(
@@ -377,13 +315,9 @@ prepared_path.parent.mkdir(parents=True, exist_ok=True)
 prepared.to_csv(prepared_path, index=False)
 ```
 
-Như vậy, profiling đã giúp chúng ta nhận diện các đặc điểm cần quan tâm về giá trị thiếu, khả năng chuyển đổi và tính duy nhất của dữ liệu. Tuy nhiên, để xác định những đặc điểm đó có đáp ứng các yêu cầu chất lượng hay không, chúng ta cần đối chiếu kết quả với các quy tắc và ngưỡng chấp nhận.
-
-Ở mục tiếp theo, **Data Quality Assessment**, chúng ta sẽ sử dụng Great Expectations để thực thi các quy tắc trong Data Quality Specification và thiết lập kết quả đánh giá ban đầu (Data Quality Baseline).
-
 ### 3.2. Data Quality Assessment
 
-Kết quả Data Profiling đã cho thấy Air Quality Dataset tồn tại các giá trị thiếu và những tổ hợp khóa trạm – thời điểm trùng lặp. Để xác định dữ liệu có đáp ứng yêu cầu sử dụng hay không, chúng ta cần đánh giá những đặc điểm này dựa trên các quy tắc và ngưỡng chấp nhận đã xác định.
+Ở bước Data Profiling, chúng ta đã phát hiện các giá trị thiếu và những quan sát trùng mã trạm, thời điểm. Để biết dữ liệu có đạt yêu cầu hay không, chúng ta dùng Great Expectations để kiểm tra từng quy tắc và so sánh kết quả với ngưỡng đã đặt ở mục 2.3.
 
 **Data Quality Assessment**
 
@@ -393,238 +327,77 @@ Trong quá trình Assessment, các Metrics được tính theo phạm vi của t
 
 #### Data Quality Assessment with Great Expectations
 
-Để triển khai các phép kiểm tra, chúng ta sử dụng **Great Expectations (GX Core)**, một thư viện Python mã nguồn mở hỗ trợ định nghĩa và thực thi các điều kiện kiểm tra chất lượng dữ liệu. Các thành phần chính được sử dụng trong bài gồm:
+Chúng ta dùng Great Expectations (GX Core) để kiểm tra dữ liệu trong Pandas DataFrame. Trong GX, mỗi điều kiện cần kiểm tra được gọi là một Expectation. Để áp dụng cùng một tập điều kiện cho các lần đánh giá, chúng ta cần xác định dữ liệu đầu vào và cách tổ chức các phép kiểm tra.
 
 | Component | Description |
 |---|---|
 | **Data Context** | Quản lý các thành phần và cấu hình của GX Core |
-| **Data Source / Data Asset / Batch** | Xác định nguồn và phạm vi dữ liệu cần kiểm tra |
-| **Expectation** | Định nghĩa một điều kiện dữ liệu cần đáp ứng |
+| **Data Source và Data Asset** | Data Source xác định nguồn dữ liệu. Data Asset là tập dữ liệu cần kiểm tra tại nguồn đó. |
+| **Batch Definition và Batch** | Batch Definition quy định cách lấy dữ liệu từ Data Asset. Batch là phần dữ liệu lấy ra cho một lần kiểm tra. |
+| **Expectation** | Mô tả điều kiện dữ liệu cần đáp ứng. |
 | **Expectation Suite** | Tập hợp những Expectations có liên quan |
-| **Validation Result** | Ghi nhận kết quả thực thi các Expectations |
+| **Validation Definition** | Liên kết Batch Definition với Expectation Suite. |
+| **Validation Result** | Ghi nhận kết quả của từng Expectation. |
 
-GX Core hỗ trợ làm việc trực tiếp với Pandas DataFrame, phù hợp với cách xử lý dữ liệu đã sử dụng ở mục 3.1. Để tái sử dụng các phép kiểm tra trong những mục tiếp theo, chúng ta tạo file `air_quality_checks.py` cùng thư mục với các notebook. Sau khi cài đặt thư viện, chúng ta import các thành phần cần thiết vào file này.
-
-```python
-import json
-from pathlib import Path
-from uuid import uuid4
-
-import great_expectations as gx
-import pandas as pd
-```
+Trong `notebooks/air_quality_assessment.ipynb`, chúng ta chạy lần lượt các cell để kiểm tra toàn bộ DataFrame trong một batch. Notebook dùng các hàm trong `air_quality_checks.py` để áp dụng cùng tám quy tắc trước và sau Remediation.
 
 #### Implementing Data Quality Rules
 
-Ở mục 2.3, chúng ta đã xác định tám Data Quality Rules với Rule ID, Metric và Threshold tương ứng. Một số điều kiện có thể sử dụng trực tiếp Expectations của GX, chẳng hạn `ExpectColumnValuesToNotBeNull` cho Completeness, trong khi những quy tắc liên quan đến chuyển đổi kiểu dữ liệu, thời gian hoặc tổ hợp khóa cần thêm các phép xử lý phù hợp.
-
-Trong file `air_quality_checks.py`, chúng ta xây dựng hàm `build_rules()`, bắt đầu với các điều kiện liên quan đến thông tin thời gian và UTC offset. Vì `Data Time S` có thể chứa offset ngay trong timestamp, cần xem xét thông tin ở cả hai trường khi kiểm tra Completeness và Consistency.
-
-Các điều kiện kiểm tra tiếp tục được tổng hợp thành cấu trúc `rules`, trong đó mỗi Rule gồm **Eligible Records** (bản ghi thuộc phạm vi đo lường) và **Passed Records** (bản ghi đáp ứng điều kiện). Việc tách hai thành phần này giúp tính đúng mẫu số của các Metrics, đặc biệt với Validity, Consistency và Uniqueness.
+DQ-001 kiểm tra xem mỗi bản ghi có mã trạm hay không. Với DQ-004, chúng ta chỉ kiểm tra khả năng chuyển sang số nguyên của những mã trạm đã có giá trị. Vì hai quy tắc cùng áp dụng cho `Station ID` nhưng có mẫu số khác nhau, hàm `build_rules()` lưu hai điều kiện cho mỗi quy tắc. Điều kiện đầu xác định bản ghi thuộc phạm vi kiểm tra (`eligible`), điều kiện sau cho biết bản ghi có đạt yêu cầu hay không (`passed`).
 
 ```python
 def build_rules(prepared):
-    station = prepared["_station_id"]
-    times = prepared["_observation_time"]
-
-    numeric_aqi = pd.to_numeric(
-        prepared["AQI index"].str.replace(",", "", regex=False),
-        errors="coerce"
-    )
-
-    inline_offset = prepared["Data Time S"].str.extract(
-        r"(Z|[+-]\d{2}:\d{2})$", expand=False
-    ).replace("Z", "+00:00")
-
-    offset = prepared["Data Time Tz"]
-
-    time_complete = (
-        prepared["Data Time S"].notna()
-        & (inline_offset.notna() | offset.notna())
-    )
-
-    both_offsets = inline_offset.notna() & offset.notna()
-
-    same_offset = (
-        offset.str.fullmatch(r"[+-]\d{2}:\d{2}", na=False)
-        & inline_offset.eq(offset)
-    ).fillna(False)
-
-    keys = prepared[["_station_id", "_observation_time"]]
-    usable = keys.notna().all(axis=1)
-
-    first = pd.Series(False, index=prepared.index)
-    first.loc[usable] = ~keys.loc[usable].duplicated()
-
-    all_rows = pd.Series(True, index=prepared.index)
-
+    # ... Xem mã nguồn đầy đủ ở Phụ lục.
     return {
-        "DQ-001": (all_rows, prepared["Station ID"].notna()),
-        "DQ-002": (all_rows, time_complete),
-        "DQ-003": (all_rows, prepared["AQI index"].notna()),
-        "DQ-004": (prepared["Station ID"].notna(), station.notna()),
-        "DQ-005": (time_complete, times.notna()),
-        "DQ-006": (prepared["AQI index"].notna(), numeric_aqi.notna()),
-        "DQ-007": (both_offsets, same_offset),
-        "DQ-008": (usable, first)
+        'DQ-001': (all_rows, profile['Station ID'].notna()),
+        'DQ-002': (all_rows, complete),
+        'DQ-003': (all_rows, profile['AQI index'].notna()),
+        'DQ-004': (profile['Station ID'].notna(), station.notna()),
+        'DQ-005': (complete, times.notna()),
+        'DQ-006': (profile['AQI index'].notna(), numeric_aqi.notna()),
+        'DQ-007': (both, same),
+        'DQ-008': (usable, first),
     }
 ```
 
-`time_complete` kiểm tra sự hiện diện của thông tin thời gian và UTC offset theo **DQ-002 (Completeness)**, còn **DQ-005 (Validity)** đánh giá khả năng chuẩn hóa thành timestamp hợp lệ. Chẳng hạn, một bản ghi có thời gian quan sát và UTC offset `+99:99` vẫn đủ thông tin theo DQ-002, nhưng không đáp ứng DQ-005. Đối với **DQ-007 (Consistency)**, phép kiểm tra chỉ áp dụng cho những bản ghi có offset trong cả hai trường và xác định liệu các giá trị đó có thống nhất hay không.
+Với thời điểm quan trắc, `complete` cho biết bản ghi có đủ thông tin thời gian và UTC offset (DQ-002). Chẳng hạn, offset `+99:99` có đủ thành phần nhưng không hợp lệ nên bản ghi có thể đạt DQ-002 và vi phạm DQ-005. DQ-007 chỉ so sánh hai offset (`same`) khi cả hai trường cùng chứa thông tin này (`both`). Với DQ-008, chúng ta chỉ xét các khóa hợp lệ (`usable`) và tính lần xuất hiện đầu tiên của mỗi khóa (`first`) là đạt.
 
-#### Executing and Evaluating Validation Results
+#### Executing Data Validation
 
-Trong hàm `validate_rules()`, chúng ta khởi tạo Data Context và khai báo Pandas Data Source, Data Asset cùng Batch Definition. Các thành phần này cho phép GX xác định DataFrame sẽ được đánh giá và tổ chức các phép kiểm tra trên cùng một phạm vi dữ liệu đầu vào.
-
-Từ các điều kiện trên, chúng ta xây dựng một **Expectation Suite** cho tám Rules. Hai trường Completeness được kiểm tra trực tiếp, còn những quy tắc khác sử dụng cột chỉ báo với `1` là đáp ứng, `0` là không đáp ứng và giá trị thiếu là ngoài phạm vi đo lường. Mỗi Expectation được gắn Rule ID thông qua `meta`, với `mostly=1.0` thể hiện ngưỡng chấp nhận 100% đã lựa chọn.
-
-Để thực thi Expectation Suite, chúng ta tạo **Validation Definition** liên kết Batch Definition với các Expectations và chạy kiểm tra trên DataFrame. GX trả về Validation Results, từ đó chúng ta thu thập trạng thái đáp ứng của từng Rule.
+Trong `validate_rules()`, GX kiểm tra trực tiếp hai cột `Station ID` và `AQI index` bằng `ExpectColumnValuesToNotBeNull` cho DQ-001 và DQ-003. Với sáu quy tắc còn lại, chúng ta tạo một cột chỉ báo cho mỗi quy tắc. Các bản ghi ngoài phạm vi kiểm tra giữ giá trị `NaN`, còn những bản ghi thuộc phạm vi kiểm tra nhận `1` nếu đạt và `0` nếu vi phạm.
 
 ```python
-def validate_rules(prepared, rules):
-    context = gx.get_context(mode="ephemeral")
-    run_id = uuid4().hex
+indicator = pd.Series(float("nan"), index=profile.index)
+indicator.loc[eligible] = passed.loc[eligible].astype(float)
+data[column] = indicator
 
-    source = context.data_sources.add_pandas(
-        name=f"air_quality_pandas_{run_id}"
-    )
-    asset = source.add_dataframe_asset(name="air_quality")
-    batch = asset.add_batch_definition_whole_dataframe(
-        name="whole_dataset"
-    )
-
-    gx_data = prepared[["Station ID", "AQI index"]].copy()
-    suite = gx.ExpectationSuite(name=f"air_quality_suite_{run_id}")
-
-    for rule_id, (eligible, passed) in rules.items():
-        if rule_id in {"DQ-001", "DQ-003"}:
-            column = "Station ID" if rule_id == "DQ-001" else "AQI index"
-            expectation = gx.expectations.ExpectColumnValuesToNotBeNull(
-                column=column,
-                meta={"rule_id": rule_id}
-            )
-        else:
-            column = rule_id.lower().replace("-", "_")
-            indicator = pd.Series(float("nan"), index=prepared.index)
-            indicator.loc[eligible] = passed.loc[eligible].astype(float)
-            gx_data[column] = indicator
-
-            expectation = gx.expectations.ExpectColumnValuesToBeInSet(
-                column=column,
-                value_set=[1.0],
-                mostly=1.0,
-                meta={"rule_id": rule_id}
-            )
-
-        suite.add_expectation(expectation)
-
-    suite = context.suites.add(suite)
-
-    definition = context.validation_definitions.add(
-        gx.ValidationDefinition(
-            name=f"air_quality_validation_{run_id}",
-            data=batch,
-            suite=suite
-        )
-    )
-
-    validation = definition.run(
-        batch_parameters={"dataframe": gx_data}
-    )
-
-    return {
-        result.expectation_config.meta["rule_id"]: bool(result.success)
-        for result in validation.results
-    }
-```
-
-Bên cạnh trạng thái từ GX, hàm `evaluate_results()` tính Metric thực tế theo công thức trong Data Quality Specification và xác định Quality Gap so với Threshold. Những Rules không có bản ghi thuộc phạm vi đo lường được ghi nhận là `N/A` thay vì gán PASS hoặc FAIL.
-
-```python
-def evaluate_results(rules, outcomes):
-    threshold = 100.0
-    rows = []
-
-    for rule_id, (eligible, passed) in rules.items():
-        total = int(eligible.sum())
-        good = int((eligible & passed).sum())
-        metric = good / total * 100 if total else None
-
-        if total == 0:
-            status = "N/A"
-        elif outcomes[rule_id] and metric >= threshold:
-            status = "PASS"
-        else:
-            status = "FAIL"
-
-        rows.append({
-            "rule_id": rule_id,
-            "eligible_count": total,
-            "passed_count": good,
-            "metric_pct": round(metric, 2) if metric is not None else None,
-            "threshold_pct": threshold,
-            "quality_gap_pct": round(threshold - metric, 2)
-                if metric is not None else None,
-            "gx_success": outcomes[rule_id],
-            "status": status
-        })
-
-    return rows
-```
-
-Chúng ta kết hợp các bước trên trong hàm `assess()` để thực hiện Assessment trên DataFrame được truyền vào.
-
-```python
-def assess(prepared):
-    rules = build_rules(prepared)
-    outcomes = validate_rules(prepared, rules)
-    return evaluate_results(rules, outcomes)
-```
-
-Sau khi định nghĩa các hàm trên trong file `air_quality_checks.py`, chúng ta chuyển sang notebook để thực hiện Assessment trên dữ liệu đã được chuẩn bị từ bước Data Profiling. Mã trạm và thời điểm quan sát đã chuẩn hóa được chuyển về kiểu dữ liệu tương ứng trước khi gọi `assess()`.
-
-```python
-from pathlib import Path
-
-import pandas as pd
-
-from air_quality_checks import assess
-```
-
-```python
-project_root = Path.cwd()
-
-if not (project_root / "data").is_dir():
-    project_root = project_root.parent
-
-prepared_path = (
-    project_root / "data/processed/air_quality_profile.csv"
+expectation = gx.expectations.ExpectColumnValuesToBeInSet(
+    column=column, value_set=[1.0], mostly=1.0,
+    meta={"rule_id": rule_id}
 )
-
-prepared = pd.read_csv(
-    prepared_path,
-    dtype="string",
-    keep_default_na=False
-).replace("", pd.NA)
-
-prepared["_station_id"] = pd.to_numeric(
-    prepared["_station_id"],
-    errors="coerce"
-).astype("Int64")
-
-prepared["_observation_time"] = pd.to_datetime(
-    prepared["_observation_time"],
-    utc=True,
-    errors="coerce"
-)
-
-rows = assess(prepared)
-assessment = pd.DataFrame(rows)
-
-display(assessment)
 ```
 
-Kết quả thực thi trên Air Quality Dataset được tổng hợp trong bảng dưới đây. Threshold của tất cả Rules là 100%, còn Quality Gap được tính theo điểm phần trăm.
+Với `mostly=1.0`, tất cả giá trị được kiểm tra trong cột chỉ báo phải bằng `1`. Sau khi thêm tám Expectation vào cùng một Suite, chúng ta chạy Validation trên batch đã chọn và dùng `rule_id` trong `meta` để ghép từng kết quả với quy tắc tương ứng.
+
+#### Evaluating Validation Results
+
+Với mỗi quy tắc, chúng ta đếm số bản ghi thuộc phạm vi kiểm tra (`total`) và số bản ghi đạt yêu cầu trong phạm vi đó (`good`). Nếu không có bản ghi nào để đánh giá, kết quả là `N/A`. Trong các trường hợp còn lại, quy tắc chỉ đạt khi GX trả về thành công và tỷ lệ đạt ngưỡng 100% đã đặt ở mục 2.3.
+
+```python
+for rule_id, (eligible, passed) in rules.items():
+    total = int(eligible.sum())
+    good = int((eligible & passed).sum())
+    metric = good / total * 100 if total else None
+
+    if not total:
+        status = "N/A"
+    elif outcomes[rule_id] and metric >= 100:
+        status = "PASS"
+    else:
+        status = "FAIL"
+```
+
+Khi gọi `assess(prepared)` trong notebook, chúng ta nhận được kết quả của cả tám quy tắc. Hai cột Eligible và Passed lần lượt tương ứng với `total` và `good`. Cột Quality Gap cho biết tỷ lệ đạt còn cách ngưỡng 100% bao nhiêu điểm phần trăm.
 
 | Rule ID | Eligible | Passed | Metric | Quality Gap | Status |
 |---|---:|---:|---:|---:|---|
@@ -637,66 +410,17 @@ Kết quả thực thi trên Air Quality Dataset được tổng hợp trong b�
 | DQ-007 | 1 | 1 | 100% | 0 | PASS |
 | DQ-008 | 2.622 | 2.117 | 80,74% | 19,26 | FAIL |
 
-Kết quả cho thấy **bốn trong tám Rules không đáp ứng ngưỡng chấp nhận**. Những phát hiện đáng chú ý theo từng Data Quality Dimension gồm:
+Bốn trong tám quy tắc chưa đạt yêu cầu. DQ-003 có Quality Gap lớn nhất, 38,48 điểm phần trăm. DQ-007 đạt 100% nhưng chỉ có một bản ghi chứa UTC offset ở cả hai trường để so sánh. Khi đọc tỷ lệ đạt, chúng ta cần xem cả số bản ghi mà phép kiểm tra bao quát.
 
-- **Completeness:** DQ-003 có Quality Gap lớn nhất với 38,48 điểm phần trăm, phản ánh tỷ lệ thiếu đáng kể của `AQI index`. DQ-001 và DQ-002 cùng đạt 76,78%.
-- **Validity:** Cả ba Rules đều đạt 100% trên phạm vi các bản ghi đủ điều kiện đánh giá.
-- **Consistency:** DQ-007 đạt 100%, nhưng chỉ có một bản ghi thuộc phạm vi đối chiếu UTC offset giữa hai trường thời gian.
-- **Uniqueness:** DQ-008 đạt 80,74%, cho thấy tồn tại những tổ hợp khóa trạm – thời điểm trùng lặp.
-
-Các trạng thái FAIL cho biết dữ liệu chưa đáp ứng **ngưỡng 100% được lựa chọn ban đầu** trong Data Quality Specification, không đồng nghĩa toàn bộ dataset đều không phù hợp với mọi mục đích phân tích. Việc diễn giải kết quả cần xem xét yêu cầu sử dụng và tác động của từng vấn đề chất lượng, đồng thời chú ý đến số lượng bản ghi thực sự thuộc phạm vi đo lường.
-
-#### Data Quality Baseline
-
-Khi áp dụng một biện pháp khắc phục, việc chỉ xem kết quả đánh giá sau xử lý chưa cho biết chất lượng dữ liệu đã thay đổi như thế nào so với ban đầu.
+Để biết chất lượng dữ liệu thay đổi ra sao sau khi xử lý, notebook lưu kết quả ban đầu với `scope="Input"`, bao gồm cả phạm vi đo lường và ngưỡng chấp nhận của từng quy tắc.
 
 **Data Quality Baseline**
 
 > Là kết quả đánh giá chất lượng dữ liệu ban đầu được sử dụng làm mốc tham chiếu cho những lần đánh giá tiếp theo.
 
-Để lưu lại các Metrics, Thresholds và trạng thái của tám Rules vừa thực thi theo cùng một cấu trúc, chúng ta bổ sung hàm `save_assessment()` vào file `air_quality_checks.py`.
-
-```python
-def save_assessment(rows, output_dir, scope):
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    run_id = uuid4().hex
-
-    result = {
-        "run_id": run_id,
-        "executed_at": pd.Timestamp.now(tz="UTC").isoformat(),
-        "dataset": "historical_air_quality_2021_en.csv",
-        "scope": scope,
-        "rule_definition_version": "air_quality_input_v1",
-        "results": rows
-    }
-
-    path = output_dir / f"air_quality_assessment_{run_id}.json"
-    with path.open("x", encoding="utf-8") as file:
-        json.dump(result, file, ensure_ascii=False, indent=2, allow_nan=False)
-
-    return path
-```
-
-Quay lại notebook, chúng ta lưu kết quả Assessment vừa thực thi với `scope="Input"`.
-
-```python
-from air_quality_checks import save_assessment
-
-baseline_path = save_assessment(
-    rows,
-    project_root / "results",
-    scope="Input"
-)
-
-print(baseline_path)
-```
-
-Đường dẫn file JSON được in ra để sử dụng khi đối chiếu kết quả ở mục 3.4.
-
 ### 3.3. Data Quality Issues and Root Cause Analysis
 
-Kết quả Data Quality Assessment đã xác định những quy tắc không đáp ứng ngưỡng chấp nhận, nhưng chưa cho biết các vấn đề ảnh hưởng như thế nào đến việc sử dụng dữ liệu hoặc bắt nguồn từ đâu. Để hiểu rõ những vấn đề này, chúng ta cần xem xét dữ liệu ở cấp độ bản ghi và tìm kiếm các bằng chứng liên quan.
+Một bản ghi thiếu cả mã trạm và AQI sẽ xuất hiện trong kết quả của hai quy tắc. Để biết có bao nhiêu quan sát bị ảnh hưởng, chúng ta cần xác định từng bản ghi gặp vấn đề gì.
 
 **Data Quality Issue**
 
@@ -704,106 +428,26 @@ Kết quả Data Quality Assessment đã xác định những quy tắc không �
 
 #### Identifying Data Quality Issues
 
-Kết quả đánh giá ở mục 3.2 cho thấy Air Quality Dataset tồn tại các vấn đề về Completeness (DQ-001, DQ-002, DQ-003) và Uniqueness (DQ-008). Do một bản ghi có thể đồng thời không đáp ứng nhiều quy tắc, chúng ta cần xác định mức độ giao nhau giữa các nhóm bản ghi không đạt để đánh giá phạm vi ảnh hưởng.
-
-```python
-from pathlib import Path
-
-import pandas as pd
-
-from air_quality_checks import build_rules
-```
-
-```python
-project_root = Path.cwd()
-
-if not (project_root / "data").is_dir():
-    project_root = project_root.parent
-
-prepared_path = (
-    project_root / "data/processed/air_quality_profile.csv"
-)
-
-prepared = pd.read_csv(
-    prepared_path,
-    dtype="string",
-    keep_default_na=False
-).replace("", pd.NA)
-
-prepared["_station_id"] = pd.to_numeric(
-    prepared["_station_id"],
-    errors="coerce"
-).astype("Int64")
-
-prepared["_observation_time"] = pd.to_datetime(
-    prepared["_observation_time"],
-    utc=True,
-    errors="coerce"
-)
-
-station = prepared["_station_id"]
-times = prepared["_observation_time"]
-profile = prepared.drop(
-    columns=["_station_id", "_observation_time"]
-)
-
-numeric_aqi = pd.to_numeric(
-    profile["AQI index"].str.replace(
-        ",", "", regex=False
-    ),
-    errors="coerce"
-)
-
-keys = pd.DataFrame({
-    "station_id": station,
-    "observation_time": times
-})
-
-usable = keys.notna().all(axis=1)
-
-```
-
-Chúng ta tái sử dụng `build_rules()` ở mục 3.2 để xác định các bản ghi thuộc phạm vi đo lường nhưng không đáp ứng những Rules đã được đánh giá là FAIL.
+Trong `notebooks/air_quality_issues.ipynb`, chúng ta dùng lại `build_rules()` để tìm các bản ghi vi phạm bốn quy tắc chưa đạt ở mục 3.2. Mỗi dòng của `issues` ứng với một bản ghi. Một ô có giá trị `True` khi bản ghi thuộc phạm vi kiểm tra nhưng không đạt yêu cầu (`eligible & ~passed`).
 
 ```python
 rules = build_rules(prepared)
-
-failed_rules = [
-    "DQ-001",
-    "DQ-002",
-    "DQ-003",
-    "DQ-008"
-]
-
 issues = pd.DataFrame({
     rule_id: eligible & ~passed
     for rule_id, (eligible, passed) in rules.items()
-    if rule_id in failed_rules
 })
+issues = issues.loc[:, ["DQ-001", "DQ-002", "DQ-003", "DQ-008"]]
+issue_count = issues.sum(axis=1)
 ```
+
+Cộng theo từng dòng, chúng ta đếm được 1.780 bản ghi vi phạm ít nhất một quy tắc (52,12% dữ liệu đầu vào), trong đó 832 bản ghi vi phạm nhiều quy tắc. Để biết các vi phạm nào xuất hiện cùng nhau, chúng ta chuyển `True` và `False` thành `1` và `0` rồi nhân ma trận chuyển vị với ma trận ban đầu.
 
 ```python
-issue_count = issues.sum(axis=1)
-
-overlap = (
-    issues.astype(int).T
-    @ issues.astype(int)
-)
-
-display(overlap)
-
-print(
-    "Records with at least one issue:",
-    int(issue_count.gt(0).sum())
-)
-
-print(
-    "Records with multiple issues:",
-    int(issue_count.ge(2).sum())
-)
+violations = issues.astype(int)
+overlap = violations.T @ violations
 ```
 
-Ma trận `overlap` thể hiện số bản ghi không đạt từng Rule trên đường chéo và số bản ghi đồng thời không đạt hai Rules tại các vị trí còn lại. Riêng DQ-008, phép thống kê chỉ tính những lần xuất hiện dư của mỗi tổ hợp khóa hợp lệ theo định nghĩa Uniqueness Rate ở mục 2.3, thay vì toàn bộ bản ghi thuộc các nhóm khóa trùng.
+Chẳng hạn, khi nhân hai cột DQ-001 và DQ-003 theo từng dòng rồi cộng lại, chỉ những bản ghi vừa thiếu mã trạm vừa thiếu AQI mới đóng góp vào tổng. Vì vậy, mỗi ô ngoài đường chéo đếm số bản ghi vi phạm cả hai quy tắc tương ứng, còn mỗi ô trên đường chéo đếm số bản ghi vi phạm một quy tắc, kể cả khi chúng còn vi phạm quy tắc khác.
 
 | Rule ID | DQ-001 | DQ-002 | DQ-003 | DQ-008 |
 |---|---:|---:|---:|---:|
@@ -812,27 +456,19 @@ Ma trận `overlap` thể hiện số bản ghi không đạt từng Rule trên 
 | DQ-003 | 793 | 793 | 1.314 | 39 |
 | DQ-008 | 0 | 0 | 39 | 505 |
 
-```text
-Records with at least one issue: 1780
-Records with multiple issues: 832
-```
-
-Có 1.780 bản ghi không đáp ứng ít nhất một Rule, chiếm 52,12% tổng số bản ghi đầu vào. Trong đó, 832 bản ghi đồng thời không đáp ứng nhiều Rules:
-
-- **793 bản ghi** đồng thời thiếu mã trạm, thông tin thời gian và AQI.
-- **39 bản ghi** vừa thiếu AQI vừa là những lần xuất hiện dư của các tổ hợp khóa hợp lệ.
+Cả 793 bản ghi thiếu mã trạm đều thiếu thông tin thời gian và AQI. 39 bản ghi còn lại trong nhóm vi phạm nhiều quy tắc vừa thiếu AQI vừa là lần xuất hiện dư của một khóa hợp lệ (DQ-008).
 
 #### Impact Assessment and Prioritization
 
-Các thống kê trên cho biết phạm vi của từng vấn đề chất lượng. Tuy nhiên, hai vấn đề ảnh hưởng đến cùng số lượng bản ghi vẫn có thể gây ra những hậu quả khác nhau đối với kết quả phân tích.
+Khi thiếu mã trạm, chúng ta không thể gán quan sát cho một trạm cụ thể. Nếu chỉ thiếu AQI, chúng ta vẫn có thể dùng mã trạm và thời điểm để thống kê mức độ thiếu dữ liệu tại trạm đó. Hai trường hợp cùng vi phạm yêu cầu về Completeness nhưng ảnh hưởng khác nhau đến việc phân tích.
 
 **Impact Assessment**
 
 > Là quá trình đánh giá ảnh hưởng của vấn đề chất lượng đối với mục đích sử dụng dữ liệu.
 
-Mức độ nghiêm trọng (*Severity*) phản ánh hậu quả mà vấn đề có thể gây ra, trong khi mức độ ưu tiên (*Priority*) xác định thứ tự điều tra và xử lý dựa trên tác động, phạm vi ảnh hưởng và sự phụ thuộc giữa các vấn đề.
+##### Missing AQI Values
 
-Với mục tiêu phân tích sự thay đổi AQI theo trạm và thời gian, tình trạng thiếu AQI có thể ảnh hưởng đến khả năng so sánh giữa các trạm nếu các giá trị thiếu phân bố không đồng đều. Để khảo sát vấn đề này, chúng ta thống kê số lượng và tỷ lệ thiếu AQI theo từng trạm có thể xác định được.
+Để đánh giá mức độ nghiêm trọng (*Severity*) của việc thiếu AQI, chúng ta cần biết các giá trị thiếu có tập trung ở một số trạm hay không. Nếu một trạm thiếu AQI trong mọi lần quan trắc, chúng ta không thể so sánh AQI của trạm đó với các trạm khác.
 
 ```python
 station_aqi = pd.DataFrame({
@@ -854,26 +490,10 @@ missing_by_station["missing_rate_pct"] = (
     missing_by_station["missing_aqi"]
     / missing_by_station["records"] * 100
 ).round(2)
-
-display(
-    missing_by_station.sort_values(
-        "missing_rate_pct",
-        ascending=False
-    )
-)
-
-print(
-    "Missing AQI with unidentified station:",
-    int(
-        (
-            issues["DQ-003"]
-            & station.isna()
-        ).sum()
-    )
-)
+# ... Xem mã nguồn đầy đủ ở Phụ lục.
 ```
 
-Một số trạm trong kết quả thống kê:
+Trong 1.314 bản ghi thiếu AQI, có 793 bản ghi thiếu mã trạm. Khi tính tỷ lệ thiếu tại từng trạm, chúng ta chỉ phân bổ được 521 bản ghi còn lại vào các trạm tương ứng. Mẫu số là tổng số bản ghi của từng trạm, kể cả những bản ghi thiếu AQI.
 
 | Station ID | Records | Missing AQI | Missing Rate |
 |---|---:|---:|---:|
@@ -885,7 +505,9 @@ Một số trạm trong kết quả thống kê:
 | 1584 | 114 | 44 | 38,60% |
 | 8767 | 114 | 0 | 0,00% |
 
-Trong số 1.314 bản ghi thiếu AQI, có 793 bản ghi không xác định được trạm và 521 bản ghi thuộc các trạm đã xác định. Sự khác biệt giữa trạm 1585 và trạm 8767 cho thấy Completeness Rate trên toàn bộ dataset không phản ánh đầy đủ khả năng sử dụng dữ liệu của từng trạm. Chẳng hạn, dữ liệu hiện có không cung cấp giá trị AQI nào để phân tích diễn biến chất lượng không khí tại trạm 1585.
+Trạm `1585` và `8767` đều có 114 bản ghi. Trong khi trạm `8767` có đủ 114 giá trị AQI, trạm `1585` thiếu cả 114 giá trị. Tỷ lệ Completeness chung của cả tập dữ liệu che khuất sự khác biệt này.
+
+##### Duplicate Observations
 
 Đối với các quan sát trùng khóa, ngoài số lần xuất hiện, chúng ta cần xem xét sự thống nhất giữa các giá trị AQI trong cùng một nhóm. Những đặc điểm cần khảo sát gồm:
 
@@ -893,7 +515,7 @@ Trong số 1.314 bản ghi thiếu AQI, có 793 bản ghi không xác định đ
 - **Conflicting AQI Values:** Có nhiều giá trị AQI khác nhau cho cùng một trạm và thời điểm.
 - **Missing AQI Values:** Một phần hoặc toàn bộ bản ghi trong nhóm không có giá trị AQI.
 
-Tình trạng thiếu AQI có thể xuất hiện đồng thời với sự thống nhất hoặc mâu thuẫn giữa các giá trị hiện hữu trong một nhóm.
+Ở DQ-008, `duplicated()` chỉ đánh dấu những lần xuất hiện sau lần đầu của mỗi khóa. Để so sánh AQI giữa các bản ghi cùng khóa, chúng ta dùng `duplicated(keep=False)` để lấy cả bản ghi đầu tiên. Một nhóm có thể vừa thiếu AQI ở một số bản ghi vừa có các giá trị AQI mâu thuẫn ở những bản ghi khác.
 
 ```python
 duplicate_members = (
@@ -938,61 +560,12 @@ duplicate_groups["partial_missing_aqi"] = (
     duplicate_groups["available_aqi"].gt(0)
     & duplicate_groups["missing_aqi"].gt(0)
 )
-
-display(
-    duplicate_groups.nlargest(1, "records")
-)
-
-print(
-    "Duplicate key groups:",
-    len(duplicate_groups)
-)
-
-print(
-    "Groups with conflicting AQI values:",
-    int(duplicate_groups["conflicting_aqi"].sum())
-)
-
-print(
-    "Groups with partially missing AQI:",
-    int(duplicate_groups["partial_missing_aqi"].sum())
-)
+# ... Xem mã nguồn đầy đủ ở Phụ lục.
 ```
 
-```text
-Duplicate key groups: 50
-Groups with conflicting AQI values: 1
-Groups with partially missing AQI: 1
-```
+Có 555 bản ghi thuộc 50 nhóm khóa trùng, tương ứng với 505 lần xuất hiện dư. Riêng trạm `13015` có 72 bản ghi cùng thời điểm `2021-04-27 08:00:00 UTC` và cùng giá trị AQI. Nếu tính trung bình trực tiếp, quan sát này sẽ được tính 72 lần.
 
-Có tổng cộng 555 bản ghi thuộc 50 nhóm khóa trùng, tương ứng với 505 lần xuất hiện dư. Trong đó, nhóm có số bản ghi lớn nhất thuộc trạm 13015 tại thời điểm `2021-04-27 08:00:00 UTC`, với 72 bản ghi cùng ghi nhận một giá trị AQI. Nếu được sử dụng trực tiếp, những bản ghi này có thể khiến một số quan sát đóng góp nhiều hơn các quan sát khác trong kết quả tổng hợp.
-
-Để khảo sát cụ thể các trường hợp có giá trị AQI mâu thuẫn hoặc thiếu một phần, chúng ta truy xuất các bản ghi thuộc những nhóm tương ứng:
-
-```python
-interesting_groups = duplicate_groups.loc[
-    duplicate_groups["conflicting_aqi"]
-    | duplicate_groups["partial_missing_aqi"]
-]
-
-display(interesting_groups)
-
-group_keys = [
-    "station_id",
-    "observation_time"
-]
-
-interesting_records = (
-    duplicate_data
-    .merge(
-        interesting_groups[group_keys],
-        on=group_keys
-    )
-    .sort_values(group_keys)
-)
-
-display(interesting_records)
-```
+Trong 50 nhóm, một nhóm có các giá trị AQI mâu thuẫn và một nhóm chỉ thiếu AQI ở một phần bản ghi. Để xem có thể giữ lại một bản ghi đại diện cho mỗi nhóm hay không, chúng ta đối chiếu các giá trị AQI tại cùng trạm và thời điểm.
 
 | Station ID | Observation Time (UTC) | Records | AQI Values | Issue |
 |---|---|---:|---|---|
@@ -1001,7 +574,7 @@ display(interesting_records)
 
 Hai nhóm trên cho thấy những bản ghi cùng khóa không nhất thiết mang thông tin tương đương. Tại trạm 12957, việc giữ lại tùy ý một trong hai bản ghi sẽ làm thay đổi giá trị AQI đại diện cho quan sát. Trong khi đó, tại trạm 13250, một bản ghi cung cấp giá trị AQI mà bản ghi còn lại không có.
 
-Dựa trên các phát hiện và mục tiêu phân tích, chúng ta xác định thứ tự ưu tiên điều tra ban đầu như sau:
+Mức độ ưu tiên (*Priority*) cho biết vấn đề nào cần điều tra trước. Dù DQ-003 có Quality Gap lớn nhất, chúng ta cần xác định trạm và thời điểm của từng quan sát trước khi kiểm tra trùng khóa và tính tỷ lệ thiếu AQI theo trạm.
 
 | Priority | Rules | Rationale |
 |---:|---|---|
@@ -1009,109 +582,49 @@ Dựa trên các phát hiện và mục tiêu phân tích, chúng ta xác địn
 | 2 | DQ-008 | Các quan sát trùng khóa có thể làm sai lệch kết quả tổng hợp hoặc gây mâu thuẫn về giá trị đo. |
 | 3 | DQ-003 | Tình trạng thiếu AQI làm giảm độ bao phủ dữ liệu và ảnh hưởng đến khả năng phân tích tại từng trạm. |
 
-Thứ tự ưu tiên phản ánh sự phụ thuộc giữa các vấn đề: xác định được các quan sát, phân biệt chúng theo grain đã lựa chọn và đánh giá khả năng sử dụng các giá trị AQI tương ứng. Vì vậy, mức độ ưu tiên không nhất thiết tỷ lệ thuận với Quality Gap mà phụ thuộc vào mục đích sử dụng dữ liệu.
-
 #### Root Cause Analysis and Data Lineage
 
-Thứ tự ưu tiên giúp chúng ta xác định những vấn đề cần được điều tra trước. Tuy nhiên, mức độ ảnh hưởng của một vấn đề không cho biết nguyên nhân khiến vấn đề đó phát sinh.
+Một giá trị AQI có thể đã thiếu trong CSV hoặc bị mất khi chuyển kiểu dữ liệu. Để kiểm tra hai giả thuyết này, chúng ta cần tìm bước đầu tiên mà giá trị đó bị thiếu.
 
 **Root Cause Analysis (RCA)**
 
 > Là quá trình điều tra nhằm xác định nguyên nhân dẫn đến một vấn đề dựa trên những bằng chứng có thể kiểm chứng.
 
-Trong quá trình điều tra, cần phân biệt giữa triệu chứng quan sát được, giả thuyết giải thích và nguyên nhân đã được xác nhận. Khi dữ liệu đi qua nhiều hệ thống và bước xử lý khác nhau, chúng ta có thể sử dụng Data Lineage để thu hẹp phạm vi điều tra.
+Từ kết quả DQ-003, chúng ta lần ngược qua bước chuẩn bị dữ liệu về CSV. Muốn so sánh đúng bản ghi, chúng ta cần biết dữ liệu đã đi qua những bước nào và mỗi bước đã thay đổi cột `AQI index` ra sao.
 
 **Data Lineage**
 
 > Là thông tin mô tả nguồn gốc và các bước di chuyển, biến đổi mà dữ liệu đã trải qua.
 
-Với Air Quality Dataset, chúng ta đối chiếu các bản ghi không đạt trong Assessment với các bản ghi tương ứng trong CSV nguồn để xác định vấn đề đã tồn tại trước hay phát sinh trong quá trình chuẩn bị dữ liệu.
-
-```python
-raw = pd.read_csv(
-    project_root / "data/historical_air_quality_2021_en.csv",
-    dtype="string",
-    keep_default_na=False
-)
-
-raw.columns = raw.columns.str.strip()
-
-assert len(raw) == len(profile)
-
-evidence_columns = [
-    "Station ID",
-    "AQI index",
-    "Data Time S",
-    "Data Time Tz"
-]
-
-evidence = raw.loc[
-    issue_count.gt(0),
-    evidence_columns
-].join(issues)
-
-display(evidence.head(10))
-```
+Trong notebook, bước chuẩn bị dữ liệu giữ nguyên thứ tự và chỉ mục các dòng nên chúng ta có thể dùng `issues["DQ-003"]` để chọn các dòng tương ứng trong CSV. Khi đọc lại CSV, chúng ta giữ cả chuỗi rỗng để đếm riêng từng cách biểu diễn giá trị thiếu.
 
 ```python
 raw_aqi_values = (
-    raw.loc[
-        issues["DQ-003"],
-        "AQI index"
-    ]
+    raw.loc[issues["DQ-003"], "AQI index"]
     .str.strip()
     .value_counts(dropna=False)
 )
-
-display(
-    raw_aqi_values
-    .rename_axis("raw_value")
-    .reset_index(name="records")
-)
 ```
 
-| Raw Value | Records |
-|---|---:|
-| Empty string | 797 |
-| `-` | 517 |
-| **Total** | **1.314** |
+Sau khi bỏ khoảng trắng ở hai đầu, có 797 chuỗi rỗng và 517 dấu `-`. Cả 1.314 giá trị AQI đã thiếu từ đầu vào. Với các quan sát trùng khóa, chúng ta cũng kiểm tra mã trạm và thời điểm trong CSV để xem liệu việc chuẩn hóa thời gian về UTC có khiến các bản ghi khác nhau mang cùng một khóa hay không.
 
-Kết quả cho thấy toàn bộ các giá trị AQI được ghi nhận là thiếu trong Assessment đã được biểu diễn bằng chuỗi rỗng hoặc dấu `-` trong CSV nguồn. Như vậy, Data Preparation đã nhận diện và chuẩn hóa những giá trị thiếu hiện có, thay vì làm mất các giá trị AQI trong quá trình biến đổi.
-
-```python
-duplicate_evidence = (
-    raw.loc[
-        duplicate_members,
-        evidence_columns
-    ]
-    .join(keys)
-    .sort_values(
-        ["station_id", "observation_time"]
-    )
-)
-
-display(duplicate_evidence.head(10))
-```
-
-Một nhóm bản ghi trùng khóa trong kết quả đối chiếu:
-
-| Record Index | Station ID | AQI index | Data Time S | Data Time Tz |
-|---:|---:|---|---|---|
-| 591 | 1584 | `-` | 2021-03-03 09:00:00 | +07:00 |
-| 614 | 1584 | `-` | 2021-03-03 09:00:00 | +07:00 |
-| 637 | 1584 | `-` | 2021-03-03 09:00:00 | +07:00 |
+| Record Index | Station ID | Data Time S | Data Time Tz |
+|---:|---:|---|---|
+| 591 | 1584 | 2021-03-03 09:00:00 | +07:00 |
+| 614 | 1584 | 2021-03-03 09:00:00 | +07:00 |
+| 637 | 1584 | 2021-03-03 09:00:00 | +07:00 |
 
 Các bản ghi trên đã có cùng mã trạm và thời điểm quan sát ngay trong CSV. Kết quả truy vết xác định rằng tình trạng trùng khóa của nhóm này đã tồn tại trong dữ liệu nguồn trước khi thời gian quan sát được chuẩn hóa về UTC.
 
 ### 3.4. Data Cleansing and Remediation
 
-Sau khi xác định các vấn đề chất lượng, chúng ta cần lựa chọn các biện pháp khắc phục dựa trên đặc điểm của dữ liệu, nguyên nhân của vấn đề và yêu cầu sử dụng. Một trong những phương pháp phổ biến là Data Cleansing.
+Khi các bản ghi cùng khóa có cùng giá trị AQI, chúng ta có thể giữ một bản ghi đại diện. Nếu các giá trị mâu thuẫn, việc chọn tùy ý một bản ghi có thể làm sai lệch kết quả phân tích.
 
 **Data Cleansing**
 
 > Là quá trình xử lý các giá trị thiếu, không hợp lệ, không nhất quán hoặc trùng lặp nhằm cải thiện chất lượng dữ liệu.
 
-Tuy nhiên, làm sạch dữ liệu chủ yếu giải quyết những vấn đề đã xuất hiện trong dữ liệu. Nếu nguyên nhân bắt nguồn từ hệ thống nguồn, logic xử lý hoặc quy trình nghiệp vụ, chúng ta có thể cần thực hiện các biện pháp khắc phục ở phạm vi rộng hơn.
+Loại bỏ bản ghi dư giúp mỗi quan sát chỉ được tính một lần. Nếu hệ thống nguồn tiếp tục gửi cùng một quan sát nhiều lần, chúng ta còn cần tìm nguyên nhân và điều chỉnh quy trình thu thập để tránh lặp lại vấn đề ở batch sau.
 
 **Data Quality Remediation**
 
@@ -1129,7 +642,7 @@ Tùy thuộc vào đặc điểm của vấn đề và yêu cầu sử dụng d�
 
 Một biện pháp khắc phục có thể cải thiện khía cạnh chất lượng này nhưng ảnh hưởng đến khía cạnh khác. Chẳng hạn, loại bỏ các bản ghi thiếu giá trị có thể làm tăng Completeness Rate của dữ liệu còn lại nhưng làm giảm độ bao phủ dữ liệu, trong khi việc ước tính giá trị thiếu có thể ảnh hưởng đến Accuracy.
 
-Dựa trên kết quả phân tích ở mục 3.3 và mục tiêu phân tích AQI theo trạm và thời gian, chúng ta lựa chọn các phương án xử lý sau:
+Với Air Quality Dataset, nếu loại bỏ mọi quan sát thiếu AQI, chúng ta sẽ mất cả thông tin về những lần trạm có ghi nhận dữ liệu nhưng thiếu chỉ số này. Vì vậy, quyết định giữ hay loại một bản ghi còn phụ thuộc vào khóa quan sát và các bản ghi khác cùng khóa.
 
 | Issue | Remediation Strategy | Rationale |
 |---|---|---|
@@ -1141,53 +654,10 @@ Dựa trên kết quả phân tích ở mục 3.3 và mục tiêu phân tích AQ
 
 #### Implementing Data Quality Remediation
 
-Chúng ta sử dụng dữ liệu đã được chuẩn bị ở mục 3.1 và import hai hàm `assess()` và `save_assessment()` từ file `air_quality_checks.py` đã xây dựng ở mục 3.2 để đánh giá lại dữ liệu.
+Trong `notebooks/air_quality_remediation.ipynb`, chúng ta dùng mã trạm và thời điểm đã chuẩn hóa làm khóa quan sát. Những bản ghi không có khóa hợp lệ và những nhóm cùng khóa có nhiều giá trị AQI khác nhau được đưa vào `quarantine` kèm lý do cách ly.
 
 ```python
-import json
-from pathlib import Path
-
-import pandas as pd
-
-from air_quality_checks import assess, save_assessment
-```
-
-```python
-project_root = Path.cwd()
-
-if not (project_root / "data").is_dir():
-    project_root = project_root.parent
-
-prepared_path = (
-    project_root / "data/processed/air_quality_profile.csv"
-)
-
-prepared = pd.read_csv(
-    prepared_path,
-    dtype="string",
-    keep_default_na=False
-).replace("", pd.NA)
-
-prepared["_station_id"] = pd.to_numeric(
-    prepared["_station_id"],
-    errors="coerce"
-).astype("Int64")
-
-prepared["_observation_time"] = pd.to_datetime(
-    prepared["_observation_time"],
-    utc=True,
-    errors="coerce"
-)
-
-key_columns = [
-    "_station_id",
-    "_observation_time"
-]
-```
-
-Trước hết, chúng ta xác định các bản ghi không có khóa hợp lệ và những nhóm khóa chứa nhiều giá trị AQI phân biệt. Các bản ghi này được đưa vào tập dữ liệu cách ly (`quarantine`) cùng với lý do tương ứng.
-
-```python
+key_columns = ["_station_id", "_observation_time"]
 usable = prepared[key_columns].notna().all(axis=1)
 
 invalid_keys = prepared.loc[~usable].copy()
@@ -1221,7 +691,9 @@ quarantine = pd.concat([
 ]).sort_index()
 ```
 
-Đối với các nhóm khóa còn lại, chúng ta sắp xếp các bản ghi theo sự hiện diện của AQI trước khi loại bỏ những lần xuất hiện dư. Nếu các bản ghi có cùng giá trị AQI hoặc đều thiếu AQI, bản ghi xuất hiện đầu tiên được giữ lại. Các thuộc tính khác được lấy từ chính bản ghi đại diện.
+Ở trạm `13250`, chúng ta muốn giữ bản ghi có AQI bằng 1 trong hai bản ghi cùng khóa. Vì vậy, trước khi loại trùng, chúng ta xếp những bản ghi có AQI lên trước. Với `kind="stable"`, các bản ghi có cùng giá trị `_has_aqi` giữ nguyên thứ tự ban đầu. Nếu cả nhóm cùng thiếu AQI hoặc có cùng giá trị AQI, chúng ta giữ bản ghi đầu tiên cùng các thuộc tính của nó.
+
+[Data Quality Remediation Example (PDF)](images/data-quality-remediation-example.pdf)
 
 ```python
 non_conflicting = candidates.loc[~conflicting].copy()
@@ -1247,25 +719,7 @@ redundant = non_conflicting.loc[
 ]
 ```
 
-Sau khi áp dụng các biện pháp trên, chúng ta thống kê số lượng bản ghi được cách ly, loại bỏ do trùng lặp và giữ lại.
-
-```python
-summary = pd.Series({
-    "Input records": len(prepared),
-    "Unusable observation key": len(invalid_keys),
-    "Conflicting AQI records": len(conflicting_records),
-    "Redundant records": len(redundant),
-    "Remediated records": len(cleaned)
-})
-
-display(summary)
-
-assert len(prepared) == (
-    len(quarantine)
-    + len(redundant)
-    + len(cleaned)
-)
-```
+Sau khi xử lý, mỗi bản ghi đầu vào thuộc một trong ba nhóm gồm bản ghi được giữ lại, bản ghi dư bị loại bỏ và bản ghi được cách ly. Với nhóm cách ly, chúng ta thống kê riêng từng lý do để biết những trường hợp nào cần kiểm tra thêm.
 
 | Record Disposition | Records |
 |---|---:|
@@ -1275,47 +729,33 @@ assert len(prepared) == (
 | Removed redundant records | 504 |
 | **Remediated records** | **2.116** |
 
-Trong số 2.117 tổ hợp khóa phân biệt được xác định ở mục 3.2, có 2.116 tổ hợp được giữ lại. Tổ hợp còn lại thuộc trạm 12957 tại thời điểm `2021-05-13 10:00:00 UTC`, với hai giá trị AQI mâu thuẫn là 30 và 51.
+Ở mục 3.3, chúng ta đếm được 505 lần xuất hiện dư nhưng chỉ loại bỏ 504 bản ghi trùng. Tại trạm `12957`, hai bản ghi cùng thời điểm `2021-05-13 10:00:00 UTC` có AQI lần lượt là 30 và 51. Cả hai được cách ly nên bản ghi thứ hai không được tính vào nhóm loại bỏ. Để kiểm tra tổng số bản ghi sau khi phân nhóm, chúng ta cộng số bản ghi của cả ba nhóm và so sánh với đầu vào.
 
 ```python
-cleaned.to_csv(
-    prepared_path.with_name("air_quality_remediated.csv"),
-    index=False
-)
-
-quarantine.to_csv(
-    prepared_path.with_name("air_quality_quarantine.csv"),
-    index=False
+assert len(prepared) == (
+    len(quarantine)
+    + len(redundant)
+    + len(cleaned)
 )
 ```
 
+Tổng số bản ghi khớp với 3.415 bản ghi đầu vào. Notebook lưu 2.116 quan sát được giữ lại vào `air_quality_remediated.csv` và 795 bản ghi cần kiểm tra thêm vào `air_quality_quarantine.csv`.
+
 #### Data Quality Reassessment
 
-Các biện pháp vừa áp dụng đã làm thay đổi số lượng và thành phần bản ghi. Tuy nhiên, số lượng bản ghi được giữ lại chưa cho biết những yêu cầu chất lượng nào đã được đáp ứng.
+Sau khi loại trùng, chúng ta cần kiểm tra xem mỗi khóa trạm và thời điểm đã xuất hiện đúng một lần hay chưa. Vì chúng ta vẫn giữ các quan sát có khóa hợp lệ nhưng thiếu AQI, tỷ lệ Completeness cũng cần được tính lại trên 2.116 quan sát còn lại.
 
 **Data Quality Reassessment**
 
 > Là quá trình đánh giá lại chất lượng dữ liệu sau khi áp dụng các biện pháp khắc phục.
 
-Để đối chiếu kết quả với Data Quality Baseline, chúng ta sử dụng lại tám Rules ở mục 3.2 với cùng điều kiện kiểm tra, phương pháp tính Metric và Threshold.
+Để so sánh trên cùng một batch, notebook tính lại Baseline từ `prepared` rồi áp dụng cùng tám quy tắc và ngưỡng đánh giá cho `cleaned`. Chúng ta ghép hai kết quả theo `rule_id` và lấy tỷ lệ sau xử lý trừ tỷ lệ ban đầu.
 
 ```python
 after_rows = assess(cleaned)
 
 after = pd.DataFrame(after_rows)
-
-# Thay tên file bằng tên baseline đã lưu ở mục 3.2 nếu chạy lại Assessment.
-baseline_path = (
-    project_root / "results"
-    / "air_quality_assessment_ae66220495a04650be185e3d73a6996f.json"
-)
-
-baseline = pd.DataFrame(
-    json.loads(
-        baseline_path.read_text(encoding="utf-8")
-    )["results"]
-)
-
+baseline = pd.DataFrame(assess(prepared))
 comparison = baseline.merge(
     after,
     on="rule_id",
@@ -1326,46 +766,24 @@ comparison["improvement_pp"] = (
     comparison["metric_pct_after"]
     - comparison["metric_pct_before"]
 ).round(2)
-
-display(comparison[[
-    "rule_id",
-    "eligible_count_before",
-    "eligible_count_after",
-    "metric_pct_before",
-    "metric_pct_after",
-    "improvement_pp",
-    "status_before",
-    "status_after"
-]])
 ```
 
-```python
-save_assessment(
-    after_rows,
-    project_root / "results",
-    scope="After Remediation"
-)
-```
+Cột Change cho biết mức thay đổi theo điểm phần trăm, còn Status là kết quả sau xử lý. Khi so sánh, chúng ta cần lưu ý số bản ghi thuộc phạm vi kiểm tra có thể thay đổi.
 
-Trong bảng kết quả, Improvement được tính bằng chênh lệch giữa Metric sau và trước Remediation, biểu diễn theo điểm phần trăm.
+| Rule ID | Before | After | Change (pp) | Status |
+|---|---:|---:|---:|---|
+| DQ-001 | 76,78% | 100% | +23,22 | PASS |
+| DQ-002 | 76,78% | 100% | +23,22 | PASS |
+| DQ-003 | 61,52% | 77,22% | +15,70 | FAIL |
+| DQ-004 | 100% | 100% | 0 | PASS |
+| DQ-005 | 100% | 100% | 0 | PASS |
+| DQ-006 | 100% | 100% | 0 | PASS |
+| DQ-007 | 100% | 100% | 0 | PASS |
+| DQ-008 | 80,74% | 100% | +19,26 | PASS |
 
-| Rule ID | Eligible Before | Eligible After | Metric Before | Metric After | Improvement (pp) | Status Before | Status After |
-|---|---:|---:|---:|---:|---:|---|---|
-| DQ-001 | 3.415 | 2.116 | 76,78% | 100% | +23,22 | FAIL | PASS |
-| DQ-002 | 3.415 | 2.116 | 76,78% | 100% | +23,22 | FAIL | PASS |
-| DQ-003 | 3.415 | 2.116 | 61,52% | 77,22% | +15,70 | FAIL | FAIL |
-| DQ-004 | 2.622 | 2.116 | 100% | 100% | 0 | PASS | PASS |
-| DQ-005 | 2.622 | 2.116 | 100% | 100% | 0 | PASS | PASS |
-| DQ-006 | 2.101 | 1.634 | 100% | 100% | 0 | PASS | PASS |
-| DQ-007 | 1 | 1 | 100% | 100% | 0 | PASS | PASS |
-| DQ-008 | 2.622 | 2.116 | 80,74% | 100% | +19,26 | FAIL | PASS |
+Sau xử lý, bảy trong tám quy tắc đạt yêu cầu. DQ-001, DQ-002 và DQ-008 chuyển từ `FAIL` sang `PASS` sau khi chúng ta cách ly các bản ghi không có khóa hợp lệ và xử lý các nhóm trùng khóa.
 
-Sau Remediation, số Rules đáp ứng ngưỡng chấp nhận tăng từ 4 lên 7. Những thay đổi đáng chú ý gồm:
-
-- **DQ-001, DQ-002 và DQ-008:** Các Rules này đã chuyển từ FAIL sang PASS sau khi cách ly những bản ghi không có khóa hợp lệ và xử lý các quan sát trùng khóa. Sự cải thiện đến từ việc thay đổi thành phần dữ liệu, không phải khôi phục những thông tin bị thiếu.
-- **DQ-003:** Completeness Rate tăng từ 61,52% lên 77,22% nhưng vẫn chưa đáp ứng ngưỡng chấp nhận, với 482 quan sát còn thiếu AQI.
-
-Qua trường hợp này, chúng ta có thể thấy rằng việc cải thiện chất lượng dữ liệu không nhất thiết đòi hỏi phải sửa chữa mọi bản ghi có vấn đề. Tùy thuộc vào thông tin hiện có và mục đích sử dụng, chúng ta có thể lựa chọn cách ly, loại bỏ hoặc giữ lại dữ liệu, đồng thời sử dụng kết quả Reassessment để xác định những yêu cầu chất lượng đã được đáp ứng và những vấn đề còn tồn tại.
+Với DQ-003, tỷ lệ quan sát có AQI tăng từ 61,52% (2.101/3.415) lên 77,22% (1.634/2.116) dù chúng ta không điền thêm giá trị AQI nào. Mức tăng 15,70 điểm phần trăm đến từ sự thay đổi thành phần của tập dữ liệu. Chúng ta vẫn giữ 482 quan sát thiếu AQI để theo dõi tình trạng thiếu dữ liệu theo trạm và thời gian. Khi tính AQI trung bình, chỉ những quan sát có giá trị AQI mới tham gia vào phép tính.
 
 ## 4. Data Quality Assurance in Data Pipelines
 
@@ -1373,7 +791,7 @@ Qua trường hợp này, chúng ta có thể thấy rằng việc cải thiện
 
 Việc thiết lập các quy trình để dữ liệu được kiểm tra ở những bước phù hợp, dựa trên các tiêu chí đã xác định và có cách xử lý khi không đáp ứng yêu cầu được gọi là **Data Quality Assurance (DQA)**. Trong các quy trình đó, việc trực tiếp kiểm tra dữ liệu, phát hiện những trường hợp không đạt yêu cầu và áp dụng các biện pháp phù hợp là các hoạt động kiểm soát chất lượng dữ liệu được gọi là **Data Quality Control (DQC)**. Chúng ta sẽ sử dụng lại các quy tắc và phép kiểm tra từ chương 3, đưa chúng vào Data Pipeline theo kiến trúc dưới đây.
 
-*[Figure. Data Quality Assurance in Data Pipelines Architecture]*
+[Data Quality Assurance in Data Pipelines Architecture (PDF)](images/data-quality-assurance-architecture.pdf)
 
 ### 4.1. Data Validation and Testing
 
@@ -1406,11 +824,15 @@ Kiểm tra `observation_time` không bị NULL chưa cho biết thời điểm �
 - **Transformation Testing:** Kiểm thử logic chuyển đổi, xác nhận `2021-05-13 17:00:00+07:00` được chuyển thành `2021-05-13 10:00:00 UTC`.
 - **Pipeline Testing:** Kiểm thử hoạt động của quy trình, xác nhận bước kiểm tra chất lượng sử dụng kết quả của bước biến đổi vừa hoàn thành.
 
+[Three Levels of Testing (PDF)](images/three-levels-of-testing.pdf)
+
 #### Implementing Data Quality Tests
 
 Chúng ta sử dụng **dbt (data build tool)** để tổ chức các phép biến đổi dữ liệu bằng SQL. Trong dbt, mỗi **SQL model** là một truy vấn xác định cách tạo ra bảng hoặc view từ dữ liệu đã có. Bên cạnh các models, dbt còn hỗ trợ định nghĩa các phép kiểm tra chất lượng dữ liệu thông qua **dbt Data Tests**.
 
 Cả Great Expectations (GX) và dbt Data Tests đều có thể thực hiện nhiều phép kiểm tra tương tự nhau, nhưng cách triển khai phụ thuộc vào nơi dữ liệu đang được xử lý. Với Pandas DataFrame như ở chương 3, GX có thể kiểm tra trực tiếp bằng Python, trong khi dbt cần dữ liệu có thể truy vấn bằng SQL. Đối với các models trong database, GX cũng có thể thực hiện Validation thông qua SQL Data Source nhưng cần cấu hình kết nối và thực thi riêng, còn dbt Data Tests được khai báo bằng YAML hoặc SQL ngay trong dbt project và có thể chạy cùng quá trình tạo model thông qua `dbt build`.
+
+[GX and dbt Validation Workflows (PDF)](images/gx-dbt-validation-workflows.pdf)
 
 dbt hỗ trợ hai loại Data Tests:
 
@@ -1423,7 +845,7 @@ Cả hai loại đều sử dụng truy vấn SQL để tìm những dòng vi ph
 
 dbt tổ chức các models và tests, còn Query Engine thực thi các truy vấn SQL tương ứng. Chúng ta sử dụng DuckDB thông qua adapter `dbt-duckdb` và làm việc trực tiếp với database cục bộ để thực hành xây dựng Data Tests trước khi tích hợp vào Data Pipeline ở mục 4.2.
 
-Dữ liệu được lấy từ file `air_quality_remediated.csv` đã tạo ở mục 3.4. Trong phần thực hành, chúng ta làm việc trong dbt project `air_quality_dq`. Các lệnh và đường dẫn bên dưới được tính từ thư mục này. Cấu hình file `profiles.yml` như sau:
+Trong mục này, chúng ta chuyển vào thư mục `air_quality_dq` để chạy các lệnh dbt. dbt dùng cấu hình trong `profiles.yml` để kết nối với DuckDB.
 
 ```yaml
 air_quality_dq:
@@ -1436,48 +858,13 @@ air_quality_dq:
       threads: 1
 ```
 
-Tên profile `air_quality_dq` phải khớp với thuộc tính `profile` trong `dbt_project.yml`.
-
-Để nạp dữ liệu sau Remediation vào DuckDB, tạo file `load_input.py`:
-
-```python
-import duckdb
-from pathlib import Path
-
-csv_path = Path(
-    "../data/processed/air_quality_remediated.csv"
-).resolve()
-
-if not csv_path.is_file():
-    raise FileNotFoundError(csv_path)
-
-with duckdb.connect("air_quality_41.duckdb") as con:
-    con.execute("CREATE SCHEMA IF NOT EXISTS input")
-
-    con.execute("""
-        CREATE OR REPLACE TABLE input.air_quality_remediated AS
-        SELECT *
-        FROM read_csv(
-            ?,
-            header = true,
-            all_varchar = true
-        )
-    """, [str(csv_path)])
-
-    count = con.execute(
-        "SELECT COUNT(*) FROM input.air_quality_remediated"
-    ).fetchone()[0]
-
-    print("Loaded records:", count)
-```
-
-Chạy script:
+Sau khi xác nhận tên profile `air_quality_dq` khớp với thuộc tính `profile` trong `dbt_project.yml`, chúng ta nạp dữ liệu từ `air_quality_remediated.csv` vào DuckDB để chạy các phép kiểm tra bằng dbt.
 
 ```bash
 python load_input.py
 ```
 
-Dữ liệu sau Remediation gồm 2.116 bản ghi. Tham số `all_varchar = true` giữ các cột ở dạng chuỗi để chúng ta chủ động chuyển đổi kiểu dữ liệu trong dbt model.
+DuckDB đọc 2.116 bản ghi sau Remediation với `all_varchar = true` để giữ các giá trị ở dạng chuỗi cho đến khi dbt chuyển đổi kiểu dữ liệu.
 
 Từ bảng `input.air_quality_remediated`, chúng ta tạo model `stg_air_quality` với ba trường:
 
@@ -1487,7 +874,7 @@ Từ bảng `input.air_quality_remediated`, chúng ta tạo model `stg_air_quali
 | `observation_time` | `_observation_time` | Chuyển sang kiểu TIMESTAMPTZ |
 | `aqi_index` | `AQI index` | Chuyển thành số, giữ NULL khi thiếu |
 
-Trước khi viết model, khai báo bảng đầu vào dưới dạng **Source** trong file `models/sources.yml` để dbt có thể tham chiếu đến bảng này:
+Trong `models/sources.yml`, chúng ta khai báo bảng đầu vào dưới dạng **Source** để dbt có thể truy vết dữ liệu từ bảng này đến `stg_air_quality`.
 
 ```yaml
 version: 2
@@ -1499,7 +886,7 @@ sources:
       - name: air_quality_remediated
 ```
 
-Sau đó, tạo `models/stg_air_quality.sql`:
+Trong `models/stg_air_quality.sql`, chúng ta chuyển mã trạm sang số nguyên, thời điểm quan trắc sang kiểu `TIMESTAMPTZ` và AQI sang số thực.
 
 ```sql
 SELECT
@@ -1522,11 +909,11 @@ FROM {{ source(
 ) }}
 ```
 
-Hàm `source()` tham chiếu đến bảng `input.air_quality_remediated` đã khai báo trong `sources.yml`, đồng thời giúp dbt xác định quan hệ phụ thuộc giữa nguồn dữ liệu và model. Với các phép chuyển đổi kiểu dữ liệu, `TRY_CAST` trả về NULL nếu giá trị không thể chuyển đổi, trong khi `CAST` có thể khiến truy vấn gặp lỗi. Do đó, một giá trị không thiếu trong CSV vẫn có thể trở thành NULL sau biến đổi.
+Hàm `source()` cho dbt biết `stg_air_quality` lấy dữ liệu từ bảng `input.air_quality_remediated` đã khai báo trong `sources.yml`. Khi gặp giá trị không chuyển đổi được, `CAST` có thể khiến truy vấn gặp lỗi, còn `TRY_CAST` trả về `NULL`. Vì vậy, ngay cả khi một trường đã có giá trị trong CSV, chúng ta vẫn cần kiểm tra Completeness sau khi chuyển kiểu dữ liệu.
 
 **Defining dbt Data Tests**
 
-Với model `stg_air_quality`, chúng ta sử dụng Generic Test `not_null` để kiểm tra Completeness của ba cột `station_id`, `observation_time` và `aqi_index`. Khai báo các tests trong file `models/schema.yml`:
+Trong `models/schema.yml`, chúng ta dùng Generic Test `not_null` để kiểm tra Completeness của ba cột `station_id`, `observation_time` và `aqi_index` trong `stg_air_quality`.
 
 ```yaml
 version: 2
@@ -1547,7 +934,7 @@ models:
           - not_null
 ```
 
-Khi thực thi, dbt tạo truy vấn SQL để tìm các bản ghi có giá trị NULL tại từng cột. Với `aqi_index`, điều kiện kiểm tra tương ứng là:
+Khi chạy, dbt tạo truy vấn SQL để tìm các bản ghi có giá trị NULL tại từng cột. Với `aqi_index`, điều kiện kiểm tra tương ứng là:
 
 ```sql
 SELECT *
@@ -1572,7 +959,7 @@ GROUP BY
 HAVING COUNT(*) > 1
 ```
 
-Hàm `ref()` tham chiếu đến model `stg_air_quality` và giúp dbt xác định quan hệ phụ thuộc giữa model và test. Mỗi dòng do truy vấn trả về đại diện cho một nhóm khóa trùng; nếu một tổ hợp xuất hiện ba lần, test ghi nhận một nhóm vi phạm thay vì hai bản ghi dư.
+Hàm `ref()` tham chiếu đến model `stg_air_quality` và giúp dbt xác định quan hệ phụ thuộc giữa model và test. Mỗi dòng do truy vấn trả về đại diện cho một nhóm khóa trùng. Nếu một tổ hợp xuất hiện ba lần, test ghi nhận một nhóm vi phạm thay vì hai bản ghi dư.
 
 Bốn Data Tests trên áp dụng các yêu cầu về Completeness và Uniqueness từ Data Quality Specification nhưng kiểm tra dữ liệu sau biến đổi. Với `observation_time`, test `not_null` xác nhận cột thời gian trong model không bị thiếu, còn Rule DQ-002 kiểm tra dữ liệu đầu vào có đủ thông tin thời gian và UTC offset hay không.
 
@@ -1586,36 +973,32 @@ Các phép kiểm tra chất lượng cũng có thể chứa lỗi logic. Nếu 
 | B | Hai quan sát khác trạm, cùng thời điểm | PASS |
 | C | Hai quan sát cùng trạm, cùng thời điểm | FAIL |
 
-Sử dụng DuckDB trong Python để thực thi truy vấn mẫu, với `case_id` phân biệt từng trường hợp:
+Trong DuckDB, chúng ta dùng `case_id` để kiểm tra riêng từng trường hợp. Nếu bỏ `case_id` khỏi `GROUP BY`, các quan sát ở hai trường hợp khác nhau có thể bị tính là trùng.
 
-```python
-import duckdb
+```sql
+WITH sample(
+    case_id, station_id, observation_time
+) AS (
+    VALUES
+        ('A', 1, '2021-01-01 00:00:00'),
+        ('A', 1, '2021-01-01 01:00:00'),
+        ('B', 1, '2021-01-01 00:00:00'),
+        ('B', 2, '2021-01-01 00:00:00'),
+        ('C', 1, '2021-01-01 00:00:00'),
+        ('C', 1, '2021-01-01 00:00:00')
+)
 
-duckdb.sql("""
-    WITH sample(
-        case_id, station_id, observation_time
-    ) AS (
-        VALUES
-            ('A', 1, '2021-01-01 00:00:00'),
-            ('A', 1, '2021-01-01 01:00:00'),
-            ('B', 1, '2021-01-01 00:00:00'),
-            ('B', 2, '2021-01-01 00:00:00'),
-            ('C', 1, '2021-01-01 00:00:00'),
-            ('C', 1, '2021-01-01 00:00:00')
-    )
-
-    SELECT
-        case_id,
-        station_id,
-        observation_time,
-        COUNT(*) AS duplicate_count
-    FROM sample
-    GROUP BY
-        case_id,
-        station_id,
-        observation_time
-    HAVING COUNT(*) > 1
-""").show()
+SELECT
+    case_id,
+    station_id,
+    observation_time,
+    COUNT(*) AS duplicate_count
+FROM sample
+GROUP BY
+    case_id,
+    station_id,
+    observation_time
+HAVING COUNT(*) > 1
 ```
 
 Kết quả mong đợi:
@@ -1630,7 +1013,7 @@ Với những phép kiểm tra theo khoảng giá trị, dữ liệu thử còn 
 
 **Executing and Interpreting Test Results**
 
-Tạo model `stg_air_quality`, sau đó thực thi các Data Tests:
+Chúng ta tạo bảng `stg_air_quality` rồi kiểm tra Completeness và Uniqueness trên bảng vừa tạo.
 
 ```bash
 dbt run --select stg_air_quality --profiles-dir .
@@ -1673,103 +1056,17 @@ Khi cùng một phép kiểm tra được thực thi qua nhiều lần xử lý,
 - **`run_results.json`:** Chứa trạng thái, số vi phạm và thông tin thực thi của các tests.
 - **`manifest.json`:** Chứa định nghĩa các models, tests, cấu hình và quan hệ phụ thuộc trong dbt project.
 
-Mỗi lần chạy dbt có một mã định danh `invocation_id`. Do các artifacts trong `target/` có thể bị ghi đè, chúng ta sử dụng mã này để lưu kết quả của từng lần chạy thành file JSON riêng.
-
-Tạo file `save_dbt_results.py`:
+Mỗi lần chạy dbt có một `invocation_id`. Vì dbt có thể ghi đè các file trong `target/`, `save_dbt_results.py` kiểm tra xem `run_results.json` và `manifest.json` có cùng `invocation_id` trước khi lưu kết quả.
 
 ```python
-import json
-from pathlib import Path
-
-target = Path("target")
-
-run = json.loads(
-    (target / "run_results.json").read_text(
-        encoding="utf-8"
-    )
-)
-manifest = json.loads(
-    (target / "manifest.json").read_text(
-        encoding="utf-8"
-    )
-)
-
+# ... Xem mã nguồn đầy đủ ở Phụ lục.
 run_id = run["metadata"]["invocation_id"]
 
 if manifest["metadata"]["invocation_id"] != run_id:
     raise ValueError("Artifacts belong to different runs")
-
-failure_units = {
-    "not_null": "rows_with_null",
-    "assert_unique_station_time": "duplicate_key_groups"
-}
-
-results = []
-
-for item in run["results"]:
-    node = manifest["nodes"].get(item["unique_id"])
-
-    if not node or node["resource_type"] != "test":
-        continue
-
-    config = node["config"]
-    status = item["status"].upper()
-
-    test_type = (node.get("test_metadata") or {}).get(
-        "name", node["name"]
-    )
-
-    results.append({
-        "test_id": item["unique_id"],
-        "models": [
-            node_id
-            for node_id in node["depends_on"]["nodes"]
-            if node_id.startswith("model.")
-        ],
-        "status": status,
-        "failures": (
-            item.get("failures")
-            if status in {"PASS", "FAIL", "WARN"}
-            else None
-        ),
-        "failure_unit": (
-            failure_units.get(test_type, "query_rows")
-            if config.get("fail_calc", "count(*)") == "count(*)"
-            else None
-        ),
-        "criteria": {
-            key: config.get(key)
-            for key in [
-                "fail_calc",
-                "severity",
-                "error_if",
-                "warn_if"
-            ]
-        }
-    })
-
-record = {
-    "run_id": run_id,
-    "generated_at": run["metadata"]["generated_at"],
-    "dataset": "air_quality_remediated.csv",
-    "scope": "Model",
-    "tool": "dbt",
-    "rule_definition_version": "air_quality_model_v1",
-    "results": results
-}
-
-output_dir = Path("../results")
-output_dir.mkdir(parents=True, exist_ok=True)
-
-output_path = output_dir / f"dbt_tests_{run_id}.json"
-
-with output_path.open("x", encoding="utf-8") as file:
-    json.dump(record, file, ensure_ascii=False, indent=2)
-
-print(output_path)
 ```
 
-Các trường metadata được giữ lại để đối chiếu kết quả giữa các lần kiểm tra:
+Mỗi file JSON lưu kết quả của một lần chạy cùng các thông tin giúp chúng ta so sánh giữa các lần kiểm tra.
 
 - **`test_id`:** Định danh phép kiểm tra trong dbt, có thể đối chiếu với Manifest của cùng lần chạy.
 - **`failure_unit`:** Đơn vị đo số vi phạm, như số bản ghi chứa NULL hoặc số nhóm khóa trùng.
@@ -1777,7 +1074,7 @@ Các trường metadata được giữ lại để đối chiếu kết quả gi
 - **`generated_at`:** Thời điểm tạo artifact.
 - **`rule_definition_version`:** Nhãn phiên bản quy tắc được gán thủ công, cần cập nhật khi định nghĩa test thay đổi.
 
-Script chỉ lưu metadata cần thiết, không lưu toàn bộ Manifest của từng lần chạy. Để trích xuất kết quả Data Tests sau `dbt test` hoặc `dbt build`, kể cả khi có test FAIL, chúng ta chạy:
+Sau `dbt test` hoặc `dbt build`, chúng ta lưu kết quả trước khi chạy lệnh dbt tiếp theo, kể cả khi có test `FAIL`.
 
 ```bash
 python save_dbt_results.py
@@ -1791,7 +1088,7 @@ Kết quả thực thi cho thấy 3/4 tests trên model `stg_air_quality` đạt
 
 ### 4.2. Data Quality Pipeline Integration
 
-Ở mục 4.1, chúng ta đã xây dựng và thực thi các phép kiểm tra chất lượng dữ liệu một cách độc lập. Trong phần này, các phép kiểm tra sẽ được tích hợp vào Data Pipeline để trở thành một phần của quy trình tiếp nhận, xử lý và cung cấp dữ liệu.
+Ở mục 4.1, phép kiểm tra `not_null` trên cột `aqi_index` phát hiện 482 quan sát thiếu AQI. Nếu loại bỏ những quan sát này, chúng ta sẽ mất thông tin về thời điểm và trạm ghi nhận tình trạng thiếu AQI. Khi tích hợp các phép kiểm tra vào Data Pipeline, chúng ta cần xác định những vi phạm nào cho phép tiếp tục xử lý và những vi phạm nào buộc pipeline phải dừng trước khi tiếp nhận hoặc công bố dữ liệu.
 
 #### Data Quality Checks in Data Pipelines
 
@@ -1811,7 +1108,7 @@ Việc lựa chọn vị trí kiểm tra cần dựa trên nơi vấn đề có 
 
 Từ việc xác định các giai đoạn cần kiểm tra, chúng ta có thể tổ chức các hoạt động kiểm soát chất lượng trong Data Pipeline nhằm phát hiện vấn đề sớm nhất có thể, đồng thời kiểm soát việc đưa dữ liệu vào sử dụng. Hai chiến lược bổ trợ cho nhau trong thiết kế này là Shift-left Data Quality và Write-Audit-Publish (WAP).
 
-**[Insert Figure: Shift-left Data Quality and Write-Audit-Publish (WAP)]**
+[Shift-left Data Quality and Write-Audit-Publish (WAP) (PDF)](images/shift-left-data-quality-wap.pdf)
 
 **Shift-left Data Quality**
 
@@ -1827,37 +1124,67 @@ Tuy nhiên, ngay cả khi dữ liệu đáp ứng yêu cầu chất lượng t�
 
 Trong kiến trúc đã giới thiệu ở đầu Chương 4, chúng ta áp dụng Shift-left thông qua các phép kiểm tra bằng Great Expectations trước Ingestion và WAP đối với dữ liệu phục vụ phân tích tại tầng Gold. Theo thiết kế này, kết quả biến đổi được ghi vào Gold Candidate (Write) và kiểm tra bằng dbt Tests (Audit). Nếu đáp ứng các tiêu chí chấp nhận, dữ liệu mới được đưa vào sử dụng thông qua Gold Published (Publish). Ngược lại, dữ liệu hiện có tại Gold Published được giữ nguyên.
 
+Trong quá trình Audit, một số yêu cầu chất lượng có thể đã được đáp ứng trong khi những yêu cầu khác vẫn còn vi phạm. Khi đó, chúng ta cần xác định những vi phạm nào có thể được chấp nhận trước khi công bố dữ liệu.
+
+**Quality Gate**
+
+> Là điểm kiểm soát trong Data Pipeline, nơi kết quả kiểm tra và chính sách chất lượng quyết định dữ liệu có được chuyển sang bước tiếp theo hay không.
+
+Trong bài thực hành này, chúng ta đặt hai Quality Gate trên đường đi của dữ liệu. Ingestion Quality Gate dựa vào kết quả đánh giá lại sau Remediation để quyết định có nạp dữ liệu vào Bronze hay không. Ở cuối pipeline, Publication Quality Gate xét kết quả kiểm tra tại Silver và Gold Candidate trước khi cho phép cập nhật Gold Published.
+
+Một phép kiểm tra bắt buộc (*blocking*) phải có kết quả `PASS` thì dữ liệu mới được chuyển sang bước tiếp theo. Nếu phép kiểm tra gặp lỗi hoặc bị bỏ qua, pipeline chưa có đủ căn cứ để xác nhận yêu cầu đó đã được đáp ứng. Với phép kiểm tra *non-blocking*, pipeline vẫn ghi nhận vi phạm nhưng cho phép tiếp tục xử lý.
+
+[Quality Gate Decision and Failure Handling (PDF)](images/quality-gate-decision.pdf)
+
 #### Implementing Data Quality Pipeline
 
-Để triển khai kiến trúc đã giới thiệu ở đầu chương, chúng ta sử dụng PostgreSQL để lưu trữ dữ liệu và kết quả kiểm tra chất lượng. Trong dbt project `air_quality_dq`, target `pipeline` được cấu hình trong [profiles.yml](../air_quality_dq/profiles.yml), sử dụng DuckDB làm Query Engine để đọc, biến đổi và ghi dữ liệu trên PostgreSQL.
+Ở mục 4.1, chúng ta làm việc với dữ liệu lưu trong DuckDB. Trong bài thực hành này, PostgreSQL lưu trữ dữ liệu ở các tầng Bronze, Silver và Gold cùng với kết quả kiểm tra chất lượng. Khi chúng ta chọn target `pipeline` trong dbt project `air_quality_dq`, DuckDB thực thi các truy vấn SQL và sử dụng extension `postgres` để đọc và ghi dữ liệu trên PostgreSQL.
 
-Đầu vào của pipeline là file `historical_air_quality_2021_en.csv` đã sử dụng ở Chương 3. Trước khi thực hành, chúng ta khai báo `POSTGRES_PORT` và `POSTGRES_PASSWORD` trong file `.env` tại thư mục gốc của repository theo mẫu [.env.example](../.env.example), sau đó khởi động PostgreSQL bằng [Docker Compose](../compose.yaml).
+Đầu vào của pipeline là file `historical_air_quality_2021_en.csv` đã sử dụng ở Chương 3. Tại thư mục gốc của repository, chúng ta khai báo `POSTGRES_PORT` và `POSTGRES_PASSWORD` trong file `.env` theo mẫu `.env.example`, sau đó khởi động PostgreSQL bằng lệnh `docker compose up -d --wait`.
 
 ##### Data Validation, Remediation and Ingestion
 
-Từ thư mục gốc của repository, chúng ta chạy [pipeline/ingest.py](../pipeline/ingest.py) để thực thi các phép kiểm tra chất lượng dữ liệu đầu vào, áp dụng các biện pháp Remediation đã xây dựng ở Chương 3 và đánh giá lại chất lượng dữ liệu trước khi nạp vào Bronze.
+Chúng ta sử dụng Great Expectations để đánh giá dữ liệu đầu vào theo tám quy tắc ở mục 3.2, sau đó áp dụng các biện pháp Remediation ở mục 3.4. Với tập dữ liệu sau xử lý (`cleaned`), hàm `assess()` thực hiện lại tám phép kiểm tra để Ingestion Quality Gate quyết định có tiếp nhận dữ liệu hay không. Để thống kê tỷ lệ thiếu AQI theo trạm và thời gian, chúng ta áp dụng chính sách *non-blocking* cho DQ-003 và đưa bảy quy tắc còn lại vào tập `MANDATORY`.
+
+```python
+MANDATORY = {
+    "DQ-001", "DQ-002", "DQ-004", "DQ-005",
+    "DQ-006", "DQ-007", "DQ-008"
+}
+
+results = assess(cleaned)
+passed = {
+    row["rule_id"] for row in results
+    if row["status"] == "PASS"
+}
+decision = "ACCEPTED" if MANDATORY <= passed else "BLOCKED"
+```
+
+Biểu thức `MANDATORY <= passed` kiểm tra xem cả bảy quy tắc bắt buộc có đạt yêu cầu hay không. Nếu thiếu kết quả hoặc có quy tắc bắt buộc không đạt, pipeline trả về `BLOCKED` và dừng trước khi nạp dữ liệu vào Bronze. Chúng ta chạy bước kiểm tra và nạp dữ liệu từ thư mục gốc của repository.
 
 ```bash
 uv run python -m pipeline.ingest
 ```
 
-**[Insert Figure: Data Validation, Remediation and Ingestion Results]**
+![Data Validation, Remediation and Ingestion Results](images/gx-bronze-ingestion-results.png)
 
-Trong số 3.415 bản ghi đầu vào, pipeline loại khỏi tập dữ liệu tiếp nhận 793 bản ghi không có khóa quan trắc hợp lệ, 2 bản ghi có giá trị AQI xung đột và 504 bản ghi dư thừa. Kết quả đánh giá lại trên 2.116 bản ghi còn lại cho thấy Completeness Rate của AQI tăng từ 61,52% lên 77,22% do thành phần dữ liệu thay đổi, nhưng DQ-003 vẫn chưa đạt ngưỡng 100% với 482 bản ghi thiếu AQI.
-
-Tuy nhiên, những bản ghi thiếu AQI vẫn chứa thông tin về trạm và thời điểm quan trắc, cho phép chúng ta thống kê tình trạng thiếu AQI theo từng trạm trong những khoảng thời gian khác nhau. Vì vậy, chúng ta áp dụng chính sách *non-blocking* cho DQ-003. Pipeline vẫn ghi nhận vi phạm theo ngưỡng đã xác định nhưng cho phép tiếp tục xử lý dữ liệu. Do cả bảy quy tắc bắt buộc đều đạt yêu cầu, kết quả tiếp nhận dữ liệu là `ACCEPTED` và dữ liệu sau Remediation được nạp vào Bronze.
+Trong số 3.415 bản ghi đầu vào, pipeline loại khỏi tập dữ liệu tiếp nhận 793 bản ghi không có khóa quan trắc hợp lệ, 2 bản ghi có giá trị AQI xung đột và 504 bản ghi dư thừa. Sau Remediation, Completeness Rate của AQI tăng từ 61,52% lên 77,22% do thành phần dữ liệu thay đổi. Mặc dù DQ-003 vẫn có trạng thái `FAIL` với 482 bản ghi thiếu AQI, cả bảy quy tắc bắt buộc đều đạt yêu cầu. Do đó, Ingestion Quality Gate trả về quyết định `ACCEPTED` và pipeline nạp 2.116 bản ghi còn lại vào bảng `bronze.air_quality_remediated`.
 
 ##### Data Transformation
 
-Chuyển vào thư mục `air_quality_dq` và thực thi các model bằng lệnh sau:
+Chúng ta chuyển vào thư mục `air_quality_dq` để dbt tạo các bảng chi tiết tại Silver và các bảng tổng hợp tại Gold Candidate từ dữ liệu ở Bronze.
 
 ```bash
 uv run --env-file ../.env dbt run --target pipeline
 ```
 
-dbt tạo thành công chín bảng trên PostgreSQL, gồm sáu bảng tại Silver và ba bảng tại Gold Candidate. Ở Silver, model `stg_air_quality` đọc dữ liệu từ `bronze.air_quality_remediated` và chuẩn hóa kiểu dữ liệu của mã trạm, thời điểm quan trắc và các thông số đo. Dữ liệu sau chuẩn hóa được tổ chức theo [Star Schema](../air_quality_dq/models/pipeline/silver), trong đó bảng Fact `fact_aqi` lưu các quan sát với Data Grain được xác định bởi tổ hợp `station_id` và `observation_time`.
+![dbt Pipeline Run Results](images/dbt-pipeline-run-results.png)
 
-Các bảng Dimension `dim_station`, `dim_city`, `dim_date` và `dim_time` cung cấp thông tin về trạm, địa phương và thời gian. Thời điểm quan trắc được chuyển sang múi giờ `Asia/Ho_Chi_Minh` để xác định ngày và giờ theo giờ địa phương. Từ các bảng tại Silver, chúng ta xây dựng ba Analytical Models tại [Gold Candidate](../air_quality_dq/models/pipeline/gold_candidate).
+dbt xây dựng các bảng tại Silver và ba bảng tại Gold Candidate. Ở Silver, model `stg_air_quality` đọc dữ liệu từ `bronze.air_quality_remediated` và chuẩn hóa kiểu dữ liệu của mã trạm, thời điểm quan trắc và các thông số đo. Từ dữ liệu đã chuẩn hóa, chúng ta tổ chức một bảng Fact và ba bảng Dimension theo Star Schema.
+
+[Silver Star Schema (PDF)](images/air-quality-star-schema.pdf)
+
+Mỗi dòng trong `fact_aqi` tương ứng với một quan sát tại một trạm vào một thời điểm xác định (`station_id`, `observation_time`). Khóa `station_id` liên kết quan sát với thông tin trạm và địa phương trong `dim_station`. Để xác định `date_key` và `hour_key` theo giờ địa phương, chúng ta chuyển thời điểm quan trắc sang múi giờ `Asia/Ho_Chi_Minh`. Từ các bảng tại Silver, chúng ta xây dựng ba Analytical Models tại Gold Candidate.
 
 | Model | Data Grain | Description |
 |---|---|---|
@@ -1865,42 +1192,284 @@ Các bảng Dimension `dim_station`, `dim_city`, `dim_date` và `dim_time` cung 
 | `station_summary` | Một trạm trong một tháng | Thống kê số quan sát thiếu AQI, tỷ lệ quan sát có AQI và AQI trung bình của trạm. |
 | `aqi_city_ranking` | Một địa phương trong một tháng | Xếp hạng các địa phương theo AQI trung bình tháng, từ cao xuống thấp. |
 
-Khi tính `completeness_pct` trong `station_summary`, chúng ta chia số quan sát có AQI cho tổng số quan sát của trạm trong tháng, bao gồm cả những bản ghi thiếu AQI. Trong khi đó, `avg_aqi` chỉ được tính từ những quan sát có giá trị AQI.
+Trong `station_summary`, chúng ta cần biết mỗi trạm có bao nhiêu quan sát thiếu AQI trong tháng và giá trị AQI trung bình của các quan sát có số liệu. Model nhóm dữ liệu theo trạm và tháng, sau đó tính các chỉ số bằng những biểu thức sau trong mệnh đề `SELECT`, với `f` là bí danh của `fact_aqi`.
 
-Để xếp hạng các địa phương theo tháng, `aqi_city_ranking` tính trung bình từ các giá trị `avg_aqi` trong `aqi_daily_summary`. Mỗi ngày có giá trị `avg_aqi` khác `NULL` có trọng số như nhau, dù số lượng quan sát giữa các ngày có thể khác nhau. Nếu một địa phương không có giá trị AQI nào trong tháng, địa phương đó không được xếp hạng.
+```sql
+COUNT(*) AS observation_count,
+COUNT(f.aqi_index) AS aqi_count,
+COUNT(*) - COUNT(f.aqi_index) AS missing_aqi_count,
+ROUND(100.0 * COUNT(f.aqi_index) / COUNT(*), 2) AS completeness_pct,
+AVG(f.aqi_index) AS avg_aqi
+```
+
+Trong `station_summary`, `COUNT(*)` đếm tất cả quan sát của trạm trong tháng, còn `COUNT(f.aqi_index)` chỉ đếm những quan sát có AQI. Vì vậy, các bản ghi thiếu AQI vẫn được tính vào mẫu số của `completeness_pct`, trong khi hàm `AVG()` bỏ qua các giá trị `NULL` khi tính `avg_aqi`. Khi xếp hạng các địa phương theo tháng, `aqi_city_ranking` tính trung bình từ các giá trị `avg_aqi` khác `NULL` trong `aqi_daily_summary`. Mỗi ngày có trọng số như nhau, dù số lượng quan sát giữa các ngày có thể khác nhau. Nếu một địa phương không có giá trị AQI nào trong tháng, địa phương đó không được xếp hạng.
 
 ##### Data Quality Testing
 
-Các phép kiểm tra trên `stg_air_quality` ở mục 4.1 được tái sử dụng và bổ sung thêm những phép kiểm tra dành cho Fact, Dimension và Analytical Models. Sau khi các bảng được tạo, chúng ta thực thi các phép kiểm tra tại Silver và Gold Candidate từ thư mục `air_quality_dq`.
+Ở mục 4.1, phép kiểm tra `not_null` trên cột `aqi_index` của `stg_air_quality` trả về `FAIL` khi phát hiện giá trị thiếu. Để duy trì chính sách *non-blocking* của DQ-003 trong pipeline, chúng ta cấu hình mức độ nghiêm trọng (`severity`) của phép kiểm tra này theo target của dbt.
+
+```yaml
+- name: aqi_index
+  data_tests:
+    - not_null:
+        config:
+          severity: "{{ 'warn' if target.name == 'pipeline' else 'error' }}"
+          meta:
+            rule_id: DQ-003
+```
+
+Với target `pipeline`, dbt trả về `WARN` khi phát hiện giá trị `NULL` ở cột này. Thuộc tính `meta.rule_id` cho phép chúng ta đối chiếu kết quả với quy tắc DQ-003 đã áp dụng tại Ingestion. Từ thư mục `air_quality_dq`, chúng ta chạy lại các phép kiểm tra trên `stg_air_quality` ở mục 4.1 cùng với các phép kiểm tra bổ sung cho Fact, Dimension và Analytical Models.
 
 ```bash
 uv run --env-file ../.env dbt test --target pipeline
 ```
 
-**[Insert Figure: dbt Pipeline Test Results]**
+Các Data Tests kiểm tra chất lượng tại Silver và Gold Candidate. Trong đó, `assert_station_city_consistent` xác nhận mỗi trạm gắn với một địa phương trong dữ liệu đầu vào. dbt cũng thực thi một hook để lưu kết quả kiểm tra, vì vậy phần tổng kết có tính thêm hook ngoài các Data Tests.
 
-| Layer | Quality Checks | Purpose | PASS | WARN | Total |
-|---|---|---|---:|---:|---:|
-| Silver | Completeness | Phát hiện giá trị thiếu ở các cột cần kiểm tra. | 9 | 1 | 10 |
-| Silver | Uniqueness | Phát hiện khóa Dimension hoặc quan sát bị trùng lặp. | 5 | 0 | 5 |
-| Silver | Referential Integrity | Kiểm tra các khóa trong Fact có tồn tại trong Dimension tương ứng hay không. | 4 | 0 | 4 |
-| Silver | Data Reconciliation | Đối chiếu dữ liệu giữa Staging và Fact để phát hiện sai lệch trong quá trình biến đổi. | 1 | 0 | 1 |
-| Gold Candidate | Data Reconciliation & Business Rules | Đối chiếu số liệu tổng hợp với dữ liệu chi tiết và kiểm tra thứ hạng có phù hợp với giá trị AQI dùng để xếp hạng hay không. | 3 | 0 | 3 |
-| **Total** | | | **22** | **1** | **23** |
+| Layer | Quality Checks | PASS | WARN |
+|---|---|---:|---:|
+| Silver | Completeness | 9 | 1 |
+| Silver | Uniqueness | 4 | 0 |
+| Silver | Referential Integrity | 3 | 0 |
+| Silver | Data Reconciliation | 1 | 0 |
+| Silver | Station and City Consistency | 1 | 0 |
+| Gold Candidate | Data Reconciliation & Business Rules | 3 | 0 |
+| **Total** | | **21** | **1** |
 
-Ở Silver, phép kiểm tra `not_null` trên cột `aqi_index` của `stg_air_quality` tiếp tục phát hiện 482 bản ghi thiếu AQI. Để duy trì chính sách *non-blocking* đã áp dụng tại Ingestion, chúng ta cấu hình [`severity: warn`](../air_quality_dq/models/schema.yml) cho phép kiểm tra này trong dbt, do đó kết quả thực thi là `WARN`. Bên cạnh đó, phép kiểm tra [assert_fact_matches_staging](../air_quality_dq/tests/assert_fact_matches_staging.sql) đối chiếu dữ liệu theo cả hai chiều giữa `stg_air_quality` và `fact_aqi` để phát hiện sai lệch trong quá trình tạo bảng Fact.
+Ở Silver, phép kiểm tra `not_null` phát hiện 482 bản ghi thiếu AQI, đúng với kết quả đánh giá sau Remediation. Tuy nhiên, hai bảng có cùng số bản ghi thiếu AQI vẫn có thể khác nhau về trạm hoặc thời điểm quan trắc. Vì vậy, `assert_fact_matches_staging` đối chiếu dữ liệu theo cả hai chiều giữa `stg_air_quality` và `fact_aqi` dựa trên mã lần chạy, mã trạm, thời điểm quan trắc và giá trị AQI.
 
-Tại Gold Candidate, các phép kiểm tra tập trung vào kết quả tổng hợp. Chẳng hạn, [assert_station_completeness](../air_quality_dq/tests/assert_station_completeness.sql) tính lại số quan sát, số quan sát thiếu AQI và tỷ lệ quan sát có AQI của từng trạm theo tháng từ `fact_aqi`, sau đó đối chiếu với `station_summary`. Một trạm có thể có Completeness Rate dưới 100% và vẫn đạt phép kiểm tra này nếu model thống kê đúng tình trạng thiếu AQI của trạm.
+Tại Gold Candidate, phép kiểm tra `assert_station_completeness` tính lại số quan sát, số quan sát thiếu AQI và tỷ lệ quan sát có AQI của từng trạm theo tháng từ `fact_aqi`, sau đó đối chiếu với `station_summary`. Một trạm có thể có Completeness Rate dưới 100% và vẫn đạt phép kiểm tra này nếu model thống kê đúng tình trạng thiếu AQI của trạm.
+
+##### Data Publication
+
+Giả sử chúng ta chạy lại `dbt test` cho riêng một model tại Silver. Dù tất cả các phép kiểm tra vừa chạy đều đạt, kết quả này chưa đủ để công bố ba bảng tại Gold Candidate. Publication Quality Gate lấy kết quả của lần chạy `dbt test` gần nhất đã lưu và yêu cầu cả Silver lẫn Gold Candidate có cùng `pipeline_run_id` và `execution_id`.
+
+Trong đoạn Python rút gọn dưới đây, `expected` là tập mã của các phép kiểm tra đã khai báo cho hai tầng, còn `tests` chứa kết quả thực tế của lần chạy đó. Chúng ta đối chiếu cả số lượng và mã của từng phép kiểm tra để phát hiện kết quả thiếu hoặc trùng lặp.
+
+```python
+test_ids = {t["test_id"] for t in tests}
+if len(tests) != len(expected) or test_ids != expected:
+    raise ValueError("Missing or duplicated dbt tests")
+
+for t in tests:
+    aqi_warning = (
+        t["rule_id"] == "DQ-003"
+        and t["status"] == "FAIL"
+        and t["dbt_status"] == "WARN"
+    )
+    if t["status"] != "PASS" and not aqi_warning:
+        raise ValueError("A mandatory dbt test did not pass")
+```
+
+Trước khi ghi dữ liệu, pipeline xác nhận các quan sát trong `fact_aqi` thuộc đúng lô đã được chấp nhận tại Ingestion và đối chiếu mã định danh vật lý của ba bảng Gold Candidate với giá trị lưu khi kết thúc `dbt test`. Nếu dbt đã tạo lại một trong ba bảng, pipeline sẽ chặn bước công bố.
+
+Sau khi chạy `dbt test`, chúng ta trở về thư mục gốc của repository để công bố dữ liệu. Nếu đã chỉnh sửa dữ liệu tại Gold Candidate sau lần kiểm tra, chúng ta cần chạy lại toàn bộ các phép kiểm tra trước khi công bố.
+
+```bash
+uv run python -m pipeline.publish
+```
+
+Khi công bố thành công, pipeline trả về trạng thái `PUBLISHED` cùng mã định danh của lần xử lý dữ liệu và lần thực thi kiểm tra:
+
+```text
+PUBLISHED pipeline_run_id=<pipeline_run_id>
+          execution_id=<execution_id>
+```
+
+Khi các phép kiểm tra bắt buộc đạt yêu cầu và cảnh báo duy nhất thuộc về DQ-003, Publication Quality Gate cho phép công bố cả ba Analytical Models từ Gold Candidate sang Gold Published theo chính sách *non-blocking*. Các bảng được cập nhật trong cùng một transaction PostgreSQL để rollback toàn bộ thay đổi nếu xảy ra lỗi. Sau khi công bố, chúng ta đối chiếu số bản ghi của từng model giữa hai tầng dữ liệu.
+
+![Gold Candidate and Published Row Counts](images/gold-candidate-published-row-counts.png)
+
+Số bản ghi tại Gold Published khớp với Gold Candidate ở cả ba Analytical Models. `aqi_daily_summary` tổng hợp theo địa phương và ngày, `station_summary` theo trạm và tháng, còn `aqi_city_ranking` theo địa phương và tháng. Để kiểm tra xem các bảng đã công bố có giữ nguyên số bản ghi khi một phép kiểm tra bắt buộc trả về `FAIL` hay không, chúng ta chạy bài kiểm thử sau.
+
+```bash
+uv run python -m tests.test_publish
+```
+
+Bài kiểm thử tạm thời đặt trạng thái của một phép kiểm tra bắt buộc tại Gold Candidate thành `FAIL` và xác nhận pipeline từ chối công bố. Sau khi hoàn tác thay đổi dùng để kiểm thử, chương trình xác nhận số bản ghi của từng bảng tại Gold Published vẫn khớp với số liệu ban đầu.
 
 ##### Quality Results Store
 
-Khi các phép kiểm tra được thực thi tại nhiều giai đoạn bằng những công cụ khác nhau, việc lưu trữ kết quả riêng lẻ khiến chúng ta khó đối chiếu chất lượng của cùng một lô dữ liệu trong quá trình xử lý. Chẳng hạn, khi phát hiện một vi phạm tại Silver, chúng ta cần đối chiếu với kết quả kiểm tra đầu vào để biết vấn đề đã được ghi nhận từ trước hay chưa. Trong bài thực hành này, kết quả của Great Expectations và dbt được lưu tập trung trong bảng `quality_results.validation_runs` trên PostgreSQL.
+Ở mục 4.1, chúng ta lưu kết quả của từng lần chạy dbt vào một file JSON riêng. Trong pipeline, Great Expectations và dbt cùng ghi kết quả vào bảng `quality_results.validation_runs` trên PostgreSQL. Nhờ đó, chúng ta có thể đối chiếu cảnh báo thiếu AQI tại Silver với kết quả đánh giá trước và sau Remediation của cùng một batch.
 
-Các kết quả kiểm tra thuộc cùng một lần chạy pipeline có chung `pipeline_run_id`. Khi chạy lại `dbt test` trên cùng lô dữ liệu, mỗi lần thực thi được phân biệt bằng một `execution_id` riêng. Bảng dưới đây tổng hợp kết quả đánh giá chất lượng (`status`) tại bốn giai đoạn của lần chạy đang xét. Đối với DQ-003 tại Silver, kết quả được thống kê là `FAIL` theo tiêu chí chất lượng đã xác định, còn trạng thái `WARN` do dbt trả về được lưu riêng trong `dbt_status`.
+Mỗi lần chạy pipeline có một `pipeline_run_id` chung cho cả bốn giai đoạn. Nếu chạy `dbt test` nhiều lần trên cùng batch, chúng ta dùng thêm `execution_id` để chọn đúng lần kiểm tra đã dẫn đến quyết định công bố. Khi thực thi truy vấn sau trên PostgreSQL, chúng ta thay hai mã trong mệnh đề `WHERE` bằng các giá trị tương ứng trong kết quả `PUBLISHED`.
+
+```sql
+SELECT
+    r.stage,
+    r.tool,
+    COUNT(*) FILTER (WHERE item ->> 'status' = 'PASS') AS pass,
+    COUNT(*) FILTER (WHERE item ->> 'status' = 'FAIL') AS fail,
+    COUNT(*) AS total
+FROM quality_results.validation_runs AS r
+CROSS JOIN LATERAL jsonb_array_elements(
+    CASE WHEN r.tool = 'GX' THEN r.results
+         ELSE r.results -> 'tests' END
+) AS t(item)
+WHERE r.pipeline_run_id = 'f2eaf4b7-9bf2-4aad-9fd9-db35974f4628'
+  AND (r.tool = 'GX' OR (
+      r.tool = 'dbt'
+      AND r.execution_id = 'c432019f-4575-4bff-917c-02748f12d4b5'
+  ))
+GROUP BY r.stage, r.tool
+ORDER BY CASE r.stage
+    WHEN 'initial_validation' THEN 1
+    WHEN 'pre_ingestion' THEN 2
+    WHEN 'silver' THEN 3
+    WHEN 'gold_candidate' THEN 4
+END;
+```
+
+Great Expectations lưu danh sách kết quả trực tiếp trong cột `results`, còn dbt lưu danh sách này trong trường `tests` của cùng cột. Hàm `jsonb_array_elements()` tách mỗi phần tử thành một dòng để chúng ta đếm số phép kiểm tra theo `status` tại từng giai đoạn.
 
 | Stage | Tool | PASS | FAIL | Total |
 |---|---|---:|---:|---:|
-| Pre-remediation | GX | 4 | 4 | 8 |
-| Post-remediation | GX | 7 | 1 | 8 |
-| Silver | dbt | 19 | 1 | 20 |
-| Gold Candidate | dbt | 3 | 0 | 3 |
+| `initial_validation` | GX | 4 | 4 | 8 |
+| `pre_ingestion` | GX | 7 | 1 | 8 |
+| `silver` | dbt | 18 | 1 | 19 |
+| `gold_candidate` | dbt | 3 | 0 | 3 |
+
+Từ lần đánh giá đầu vào (`initial_validation`) đến lần đánh giá sau Remediation (`pre_ingestion`), số quy tắc không đạt giảm từ bốn xuống còn một. DQ-003 vẫn chưa đạt ngưỡng 100% do còn 482 quan sát thiếu AQI. Tại Silver, kết quả này được lưu dưới dạng `status = FAIL` theo ngưỡng chất lượng của DQ-003 và `dbt_status = WARN` theo chính sách *non-blocking* của pipeline. Trong khi đó, cả ba phép kiểm tra tại Gold Candidate đều đạt yêu cầu, cho thấy các model đáp ứng những quy tắc đối chiếu và tính toán đã được thiết lập, kể cả khi dữ liệu vẫn còn thiếu AQI.
+
+## 5. Data Quality Monitoring and Governance
+
+### 5.1. Monitoring and Alerting
+
+Sau Remediation, 77,22% số quan sát có giá trị AQI. Hai trạm có cùng tỷ lệ Completeness trong cả giai đoạn vẫn có thể thiếu AQI vào những thời điểm khác nhau. Chẳng hạn, một trạm có thể thiếu AQI rải rác qua các tháng, còn trạm kia thiếu toàn bộ AQI trong vài tháng liên tiếp. Để phân biệt hai trường hợp này, chúng ta cần theo dõi Completeness của từng trạm theo thời gian.
+
+**Data Quality Monitoring**
+
+> Là quá trình theo dõi các chỉ số và kết quả kiểm tra theo thời gian để nhận diện những thay đổi về chất lượng dữ liệu.
+
+Ở mục 4.2, chúng ta dùng Great Expectations (GX) để kiểm tra dữ liệu đầu vào trước và sau Remediation, còn dbt kiểm tra các bảng tại Silver và Gold Candidate. Để xem chi tiết từng Expectation và theo dõi lịch sử kiểm tra của các model, chúng ta sử dụng công cụ báo cáo tương ứng với từng framework.
+
+- **GX Data Docs** là tính năng báo cáo có sẵn trong Great Expectations, cho phép xem kết quả Validation của từng batch, các Expectation chưa đạt yêu cầu và tỷ lệ quan sát vi phạm.
+- **Elementary** là công cụ Data Observability tích hợp với dbt, giúp chúng ta theo dõi lịch sử kiểm tra, phân tích biến động của các chỉ số chất lượng và xem quan hệ phụ thuộc giữa các model.
+
+#### Quality Metrics and Trends
+
+Để tính Completeness theo tháng, chúng ta nhóm các quan sát trong `fact_aqi` theo tháng của ngày quan trắc `date_key`, rồi chia số quan sát có AQI cho tổng số quan sát của tất cả các trạm trong tháng đó. Trong Elementary, chỉ số `not_null_percent` của `elementary.column_anomalies` cho biết tỷ lệ này trên cột `aqi_index`. Chúng ta đặt `time_bucket` bằng một tháng để mỗi điểm trên biểu đồ tương ứng với một tháng.
+
+```yaml
+- elementary.column_anomalies:
+    arguments:
+      column_anomalies: [not_null_percent]
+      timestamp_column: date_key
+      time_bucket: {period: month, count: 1}
+      exclude_detection_period_from_training: true
+```
+
+Chúng ta chạy toàn bộ pipeline để cập nhật kết quả kiểm tra. Sau khi công bố dữ liệu, pipeline đánh giá ngưỡng cảnh báo tại từng trạm và phân tích biến động của Completeness theo tháng.
+
+```bash
+uv run python -m pipeline.run
+```
+
+Cuối mỗi lần chạy, pipeline gọi lệnh `edr report` của Elementary CLI để tạo báo cáo HTML. Chúng ta mở `reports/elementary-report.html` trên trình duyệt hoặc tải lại trang nếu báo cáo vẫn đang mở từ lần chạy trước. Trong mục Test Results, chúng ta chọn `fact_aqi`, mở phép kiểm tra `column_anomalies` rồi thu nhỏ biểu đồ để xem toàn bộ chuỗi.
+
+![Monthly AQI Completeness in Elementary](images/elementary-aqi-completeness-trend.png)
+
+Trên biểu đồ, mốc 01/12 đánh dấu thời điểm kết thúc kỳ đo tháng 11. Tỷ lệ quan sát có AQI giảm từ khoảng 85% ở đầu chuỗi xuống 64,86% vào tháng 10 rồi tăng lên 67,35% vào tháng 11. Phép kiểm tra phát hiện bất thường (*Anomaly Detection*) của Elementary so sánh tỷ lệ tháng 11 với mức biến động của các tháng trước.
+
+Dựa vào ngày quan trắc trong `fact_aqi`, pipeline tính tham số `days_back` để bao quát dữ liệu từ tháng 1 đến hết tháng 11/2021. Tham số `backfill_days` bằng số ngày của tháng cuối cùng có dữ liệu, nên giai đoạn kiểm tra (Detection Period) là tháng 11.
+
+Với `exclude_detection_period_from_training: true`, Elementary chỉ dùng dữ liệu từ tháng 1 đến hết tháng 10 làm cơ sở so sánh (Training Period). Completeness tháng 11 đạt 67,35% và có Z-score là −1,36, tức thấp hơn mức trung bình của 10 tháng trước 1,36 độ lệch chuẩn. Vì Z-score nằm trong khoảng từ −3 đến 3 nên phép kiểm tra trả về `Passed`.
+
+#### Quality Reporting
+
+Để xem những quan sát thiếu AQI chiếm bao nhiêu phần trăm trong cả batch, chúng ta mở GX Data Docs tại `reports/gx/uncommitted/data_docs/local_site/index.html` và chọn lần kiểm tra sau Remediation. Tỷ lệ 87,5% trong mục Statistics cho biết 7 trong 8 Expectation đạt yêu cầu. Riêng phần AQI index ghi nhận 482 trong số 2.116 quan sát thiếu AQI (22,78%), tương ứng với mức Completeness 77,22%.
+
+![GX Validation Results](images/gx-validation-results.png)
+
+Trong mục Test Performance của Elementary, chúng ta chọn phép kiểm tra `not_null` trên cột `aqi_index` của `stg_air_quality` để xem lịch sử kiểm tra. Mỗi cột trên biểu đồ ứng với một lần chạy dbt. Cả hai lần chạy trên cùng bộ dữ liệu đều ghi nhận 482 quan sát thiếu AQI và trả về `Warning`.
+
+![Elementary Test History](images/elementary-test-history.png)
+
+Trong mục 4.2, dbt còn đối chiếu dữ liệu giữa Staging và Fact, kiểm tra AQI trung bình ngày và Completeness theo trạm dựa trên dữ liệu chi tiết. Ba phép kiểm tra này liên quan đến nhiều bảng và không gắn với một model cụ thể nên không xuất hiện trong danh sách kết quả theo model của Elementary. Chúng ta có thể tra cứu cả ba kết quả trong Quality Results Store khi đối chiếu kết quả của GX và dbt trên cùng một batch.
+
+#### Data Observability
+
+Phép kiểm tra tại `stg_air_quality` ghi nhận 482 quan sát thiếu AQI. Để biết những bảng nào ở Gold có thể chịu ảnh hưởng, chúng ta cần xác định các model lấy dữ liệu từ `stg_air_quality` và cách chúng sử dụng `aqi_index` trong từng phép tính tổng hợp.
+
+**Data Observability**
+
+> Là khả năng đánh giá trạng thái dữ liệu trong pipeline dựa trên các chỉ số chất lượng, kết quả kiểm tra và quan hệ phụ thuộc giữa các bảng.
+
+Trong Elementary, chúng ta mở mục Lineage và lần theo các đường nối từ `stg_air_quality` qua `fact_aqi` đến các bảng ở Gold Candidate. Sơ đồ cho biết những model nào phụ thuộc vào nhau, còn cách xử lý giá trị `NULL` trong từng model cho biết việc thiếu AQI ảnh hưởng thế nào đến kết quả.
+
+![Elementary Model Lineage](images/elementary-model-lineage.png)
+
+Tùy vào nơi phát hiện vấn đề, chúng ta có thể truy vết xuôi dòng để đánh giá phạm vi ảnh hưởng hoặc ngược dòng để tìm nguyên nhân.
+
+- Để đánh giá phạm vi ảnh hưởng (*Impact Analysis*), chúng ta đối chiếu cách tính của ba Analytical Models. Các quan sát thiếu AQI vẫn được tính vào mẫu số khi tính Completeness trong `station_summary`, còn `aqi_daily_summary` chỉ lấy trung bình các giá trị AQI hiện có trong ngày. `aqi_city_ranking` cũng có thể chịu ảnh hưởng vì bảng này sử dụng các giá trị trung bình ngày để xếp hạng địa phương theo tháng.
+- Nếu thứ hạng AQI của một địa phương có dấu hiệu bất thường, chúng ta có thể bắt đầu **Root Cause Analysis** bằng cách truy ngược từ `aqi_city_ranking` qua `aqi_daily_summary` về `fact_aqi`. Tại đây, chúng ta đối chiếu số quan sát có AQI với tổng số quan sát từng ngày để xác định ngày nào thiếu dữ liệu và mỗi giá trị trung bình dùng để xếp hạng được tính từ bao nhiêu quan sát.
+
+Trên sơ đồ Data Lineage, `fact_aqi` và `dim_time` không có đường nối trực tiếp do `fact_aqi` lấy giờ quan trắc từ `stg_air_quality`, còn `dim_time` được tạo riêng từ dãy giờ. dbt vẫn đối chiếu `hour_key` giữa hai bảng thông qua phép kiểm tra `relationships`.
+
+#### Alert Configuration
+
+Tháng 11/2021, cả 8 quan sát của trạm `12488` đều thiếu AQI. Trong cùng tháng, Completeness tính trên tất cả các trạm vẫn nằm trong khoảng kỳ vọng nên Elementary trả về `Passed`. Để phát hiện những trường hợp như trạm `12488`, chúng ta cấu hình cảnh báo (*Data Quality Alerting*) theo Completeness của từng trạm trong từng tháng.
+
+Sau khi công bố dữ liệu, pipeline đọc `station_summary` tại Gold Published để kiểm tra Completeness của từng trạm theo tháng. Trạm thiếu AQI ở tất cả các lần quan trắc trong tháng sẽ nhận cảnh báo `CRITICAL`, còn trạm có ít nhất một giá trị AQI nhưng Completeness dưới ngưỡng mặc định 80% sẽ nhận cảnh báo `WARNING`. Chúng ta có thể điều chỉnh ngưỡng này bằng tham số `--warning-below` hoặc chạy riêng bước cảnh báo với cấu hình mặc định bằng lệnh dưới đây.
+
+```bash
+uv run python -m pipeline.alerts
+```
+
+Trong 218 nhóm quan sát theo trạm và tháng, có 62 nhóm phát sinh cảnh báo. Pipeline hiển thị kết quả trên terminal và lưu vào `reports/station-completeness-alerts.json`.
+
+```text
+[CRITICAL] station_id=12488 month=2021-09-01 completeness=0.00% missing=9/9
+[WARNING] station_id=13250 month=2021-09-01 completeness=22.22% missing=7/9
+```
+
+Cả hai trạm đều có 9 lần quan trắc trong tháng 9/2021. Trạm `12488` thiếu AQI ở cả 9 lần nên nhận cảnh báo `CRITICAL`, còn trạm `13250` ghi nhận được 2 giá trị AQI, tương ứng với Completeness 22,22% nên nhận cảnh báo `WARNING`.
+
+### 5.2. Issue Management and Governance
+
+#### Data Quality Issue Management
+
+Trong 62 cảnh báo ở mục 5.1, mỗi cảnh báo ứng với một trạm trong một tháng. Nếu một trạm thiếu toàn bộ AQI trong nhiều tháng liên tiếp, chúng ta cần biết đợt thiếu dữ liệu bắt đầu từ khi nào và có bao nhiêu quan sát bị ảnh hưởng để quyết định nên kiểm tra trạm nào trước.
+
+Khi đánh giá cảnh báo, pipeline đọc `station_summary` tại Gold Published và nhóm các tháng liên tiếp có cảnh báo `CRITICAL` theo từng trạm. Chuỗi bị gián đoạn khi một tháng có ít nhất một giá trị AQI hoặc không có bản ghi quan trắc. Với mỗi trạm, pipeline lưu đợt gần nhất vào Issue Log theo mã quy tắc `DQ-003` và mã trạm.
+
+Nếu đã chạy bước cảnh báo ở mục 5.1, chúng ta có thể truy vấn ngay Issue Log. Khi cần cập nhật lại Issue Log từ dữ liệu đã công bố, chúng ta chạy riêng bước cảnh báo.
+
+```bash
+uv run python -m pipeline.alerts
+```
+
+Trong cơ sở dữ liệu `air_quality_dq`, chúng ta sắp xếp các trạm theo số tháng liên tiếp thiếu AQI. Cột `missing_aqi` cho biết số quan sát thiếu AQI trong từng đợt.
+
+```sql
+SELECT station_id, start_month, end_month, consecutive_months,
+       missing_aqi, observations, status
+FROM quality_results.station_issues
+ORDER BY consecutive_months DESC;
+```
+
+![Data Quality Issue Log](images/data-quality-issue-log.png)
+
+Trong tám trạm có tên trong Issue Log, trạm `1585` thiếu AQI suốt 11 tháng của bộ dữ liệu. Trạm `12488` vẫn có AQI trong tháng 3 nên chúng ta có thể đối chiếu dữ liệu trước và trong đợt thiếu AQI. Tháng 3/2021, trạm ghi nhận AQI ở 6 trong 9 lần quan trắc. Từ tháng 4 đến hết tháng 11, cả 80 quan sát đều thiếu AQI.
+
+Đối chiếu với CSV đầu vào, chúng ta thấy AQI đã thiếu ở cả 81 bản ghi trong tám tháng này. Sau khi loại một bản ghi trùng, số quan sát khớp với Issue Log. Trong cùng giai đoạn, toàn bộ quan sát của Thừa Thiên Huế đều đến từ trạm `12488`, nên địa phương này vẫn có bản ghi trong `aqi_city_ranking` nhưng không có thứ hạng. Khi so sánh thứ hạng qua các tháng, chúng ta cần kiểm tra cả những địa phương có `aqi_rank` bằng `NULL`.
+
+#### Data Quality Governance
+
+Với trạm `12488`, nhóm phụ trách pipeline cần phối hợp với bên cung cấp dữ liệu để xác minh nguyên nhân thiếu AQI. Nếu việc thiếu AQI ảnh hưởng đến báo cáo xếp hạng, các bên cũng cần thống nhất ai có quyền điều chỉnh yêu cầu chất lượng trong Data Contract.
+
+**Data Quality Governance**
+
+> Là việc xác định quyền ra quyết định và trách nhiệm của các bên đối với chất lượng dữ liệu.
+
+Với trạm `12488`, Data Engineer có thể ghi lại kết quả đối chiếu giữa CSV và Issue Log để Data Steward phối hợp với Data Producer kiểm tra dữ liệu quan trắc gốc. Data Consumer xác định những báo cáo chịu ảnh hưởng, từ đó Data Owner xem xét liệu có cần điều chỉnh tiêu chí chất lượng đã thống nhất trong Data Contract ở chương 2 hay không.
+
+[Data Quality Issue Resolution Workflow (PDF)](images/collaborative-issue-resolution.pdf)
+
+Trong Issue Log, vấn đề tại trạm `12488` vẫn ở trạng thái `Open`. Khi tiếp nhận xử lý, người phụ trách có thể chuyển sang `In Progress` và ghi lại kết quả xác minh. Nếu bên cung cấp bổ sung dữ liệu hợp lệ, chúng ta chạy lại pipeline, kiểm tra Completeness của trạm và đối chiếu thứ hạng của Thừa Thiên Huế trong tám tháng bị ảnh hưởng trước khi chuyển sang `Resolved`.
+
+Kết quả theo dõi cũng giúp chúng ta cải tiến cách ưu tiên xử lý cảnh báo (*Continuous Improvement*). Chẳng hạn, trạm `1585` thiếu 113 giá trị AQI trong 11 tháng, còn trạm `11778` thiếu 6 giá trị trong một tháng. Dù cả hai cùng nhận cảnh báo `CRITICAL`, nếu ưu tiên các đợt kéo dài và ảnh hưởng đến nhiều quan sát, chúng ta sẽ kiểm tra trạm `1585` trước.
+
+## Phụ lục
+
+1. **Mã nguồn:** Các file code cài đặt hoàn chỉnh của tutorial có thể được tải tại [đây](https://github.com/T-Sunm/data-quality-engineering).

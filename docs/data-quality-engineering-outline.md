@@ -163,7 +163,7 @@ Khi Data Pipeline đã được tích hợp các cơ chế kiểm soát chất l
 
 Vì vậy, chất lượng dữ liệu cần được quản lý như một quá trình liên tục. Chương này sử dụng những kết quả đã được lưu ở các chương trước để theo dõi chất lượng, cung cấp thông tin cho người dùng, tổ chức xử lý sự cố và cải tiến hệ thống. Những yêu cầu về quản trị đã được xác định từ đầu sẽ được hệ thống hóa tại đây.
 
-### 5.1. Data Quality Monitoring, Reporting and Alerting
+### 5.1. Monitoring and Alerting
 
 Một lần kiểm tra chỉ cung cấp thông tin về chất lượng dữ liệu tại một thời điểm. Để biết chất lượng đang được duy trì hay suy giảm, chúng ta cần theo dõi kết quả qua nhiều lần chạy và biến những kết quả đó thành thông tin có thể sử dụng.
 
@@ -175,9 +175,9 @@ Quá trình này bao gồm ba nhóm hoạt động liên kết với nhau:
 
 Chúng ta sử dụng thông tin về nguồn dữ liệu, tiêu chí kiểm tra, lần chạy pipeline và các bước xử lý liên quan đã được ghi nhận ở các chương trước để hỗ trợ truy vết vấn đề. Data Observability được giới thiệu ở mức tổng quan, không cần triển khai một nền tảng quan sát dữ liệu riêng.
 
-Với CSV lịch sử, tutorial dùng vài lần chạy có dữ liệu thay đổi để minh họa lịch sử kết quả và một cảnh báo cơ bản. Anomaly Detection được giới thiệu như nội dung mở rộng, không triển khai trong phiên bản đầu tiên.
+Với CSV lịch sử, tutorial sử dụng Elementary để theo dõi tỷ lệ quan sát có AQI theo tháng và phát hiện bất thường dựa trên dữ liệu trước đó. Cảnh báo Completeness theo trạm và tháng được đánh giá từ Gold Published. Lịch sử các lần chạy trên cùng dataset giúp tra cứu kết quả thực thi, còn xu hướng theo tháng phản ánh thời điểm quan trắc trong dữ liệu.
 
-### 5.2. Data Quality Governance and Issue Management
+### 5.2. Governance and Continuous Improvement
 
 Việc phát hiện một vấn đề chất lượng không đảm bảo rằng vấn đề đó sẽ được giải quyết. Hệ thống còn cần xác định ai chịu trách nhiệm, xử lý như thế nào và khi nào có thể xác nhận rằng vấn đề đã được khắc phục.
 
@@ -187,13 +187,7 @@ Dựa trên những vấn đề và cảnh báo từ hệ thống, chúng ta min
 
 Một bảng theo dõi đơn giản gồm vấn đề, người phụ trách, hành động và trạng thái là đủ để thực hành. Không cần xây dựng một ứng dụng quản lý sự cố hoặc quản trị dữ liệu độc lập.
 
-### 5.3. Continuous Data Quality Improvement
-
-Khi hệ thống và nhu cầu sử dụng thay đổi, chúng ta cần thường xuyên xem xét lại hiệu quả của các tiêu chí và cơ chế kiểm soát đang được áp dụng. Mục tiêu không chỉ là khắc phục những lỗi đã phát hiện mà còn giảm khả năng chúng tái diễn.
-
-Phần này giới thiệu Data Quality Action Plan và cách cải tiến dựa trên kết quả thực tế. Chúng ta minh họa một vòng lặp: phát hiện vấn đề trong kết quả kiểm tra, tìm nguyên nhân, sửa cách xử lý và chạy lại để xác nhận. Ví dụ, nếu cặp mã trạm và thời điểm bị trùng, cần xác định bản ghi trùng đến từ nguồn hay bước nạp trước khi sửa. Khi tiêu chí thay đổi, ghi nhận lý do và định nghĩa đã dùng; không ghi đè kết quả cũ. Quản lý phiên bản từng rule, đồng bộ tài liệu tự động và tự động điều chỉnh ngưỡng không thuộc MVP.
-
-Qua đó, toàn bộ kiến trúc hình thành một vòng lặp cải tiến: xác định yêu cầu, đánh giá, khắc phục, kiểm tra tự động, theo dõi và điều chỉnh. Data Quality Maturity được giới thiệu như một chủ đề mở rộng để đánh giá mức độ trưởng thành của hoạt động quản lý chất lượng dữ liệu trong tổ chức.
+Từ lịch sử chất lượng và kết quả xử lý vấn đề, chúng ta xem xét hiệu quả của các biện pháp kiểm soát và lập Data Quality Action Plan để phân công hành động cải tiến. Ví dụ, nếu tình trạng thiếu AQI tiếp diễn, người phụ trách có thể phối hợp với bên cung cấp dữ liệu để tìm nguyên nhân và theo dõi kết quả sau xử lý. Khi điều chỉnh tiêu chí, cần ghi nhận lý do và định nghĩa đã dùng để có thể diễn giải kết quả của các lần đánh giá trước. Quản lý phiên bản từng rule, đồng bộ tài liệu tự động và tự động điều chỉnh ngưỡng không thuộc MVP. Data Quality Maturity là chủ đề mở rộng.
 
 **Kết quả đạt được:** Có lịch sử kết quả qua vài lần chạy, phần xem kết quả dbt bằng Elementary, một cảnh báo cơ bản, bảng theo dõi vấn đề và ví dụ đánh giá lại sau khi khắc phục.
 
@@ -216,9 +210,8 @@ Qua đó, toàn bộ kiến trúc hình thành một vòng lặp cải tiến: x
    - 4.2. Data Quality Pipeline Integration
    - 4.3. Quality Gates and Failure Handling
 5. Data Quality Monitoring and Governance
-   - 5.1. Data Quality Monitoring, Reporting and Alerting
-   - 5.2. Data Quality Governance and Issue Management
-   - 5.3. Continuous Data Quality Improvement
+   - 5.1. Monitoring and Alerting
+   - 5.2. Governance and Continuous Improvement
 
 ## Định hướng triển khai tutorial
 
@@ -282,7 +275,7 @@ Những chủ đề sau được giữ trong outline ở vị trí phù hợp, n
 
 | Chủ đề | Vị trí |
 | --- | --- |
-| Rule Versioning, Documentation Generation | 2.3, 3.2 và 5.3 |
+| Rule Versioning, Documentation Generation | 2.3, 3.2 và 5.2 |
 | Advanced Profiling, Automated Rule Discovery | 3.1. Data Profiling |
 | Advanced Data Quality Scoring | 2.3. Data Quality Measurement and Rules |
 | Detailed / Column-level Data Lineage | 3.3 và 5.1 |
@@ -291,8 +284,8 @@ Những chủ đề sau được giữ trong outline ở vị trí phù hợp, n
 | Advanced Orchestration, Streaming / CDC Integration | 4.2. Data Quality Pipeline Integration (nếu bài toán yêu cầu) |
 | Automated Reprocessing, Advanced Quarantine | 4.3. Quality Gates and Failure Handling |
 | Write-Audit-Publish (WAP) | 4.3. Quality Gates and Failure Handling |
-| Statistical / ML-based Anomaly Detection và Advanced Data Observability | 5.1. Data Quality Monitoring, Reporting and Alerting |
-| Data Quality Maturity | 5.3. Continuous Data Quality Improvement |
+| Statistical / ML-based Anomaly Detection và Advanced Data Observability | 5.1. Monitoring and Alerting |
+| Data Quality Maturity | 5.2. Governance and Continuous Improvement |
 
 **Lưu ý về phạm vi:** Dataset Air Quality trong `docs/data.md` và stack GX Core, PostgreSQL, DuckDB, dbt, Elementary trong `docs/data-quality-architecture.md` đã được chọn cho tutorial. Overview Architecture vẫn mô tả các nhóm chức năng logic; chúng không nhất thiết là các service độc lập. Chi tiết cấu hình và orchestration được quyết định khi triển khai. Thứ tự trình bày phục vụ mục đích học tập, trong khi các hoạt động Data Quality thực tế có thể diễn ra đồng thời và lặp lại.
 

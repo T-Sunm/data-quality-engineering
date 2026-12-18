@@ -6,6 +6,7 @@ dependencies = [
     "crawl4ai>=0.9.6",
     "dbt-duckdb>=1.11.1",
     "duckdb>=2.0.1",
+    "elementary-data[duckdb]>=0.26.2",
     "great-expectations>=1.25.0",
     "pandas>=3.1.2",
     "psycopg[binary]>=3.3.10",
