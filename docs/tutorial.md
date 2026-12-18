@@ -843,9 +843,9 @@ Cả hai loại đều sử dụng truy vấn SQL để tìm những dòng vi ph
 
 **Preparing the dbt Model**
 
-dbt tổ chức các models và tests, còn Query Engine thực thi các truy vấn SQL tương ứng. Chúng ta sử dụng DuckDB thông qua adapter `dbt-duckdb` và làm việc trực tiếp với database cục bộ để thực hành xây dựng Data Tests trước khi tích hợp vào Data Pipeline ở mục 4.2.
+Để thực hiện các truy vấn SQL mà dbt tạo ra từ các models và tests, chúng ta cần một Query Engine. Trong bài thực hành này, chúng ta lựa chọn DuckDB vì công cụ này được tối ưu cho các tác vụ phân tích (OLAP) và có thể chạy trực tiếp trên máy mà không cần thiết lập database server.
 
-Trong mục này, chúng ta chuyển vào thư mục `air_quality_dq` để chạy các lệnh dbt. dbt dùng cấu hình trong `profiles.yml` để kết nối với DuckDB.
+Chúng ta chuyển vào thư mục `air_quality_dq` để chạy các lệnh dbt. Tại đây, dbt sử dụng adapter `dbt-duckdb` để kết nối với DuckDB theo cấu hình được khai báo trong `profiles.yml`.
 
 ```yaml
 air_quality_dq:
@@ -1138,7 +1138,12 @@ Một phép kiểm tra bắt buộc (*blocking*) phải có kết quả `PASS` t
 
 #### Implementing Data Quality Pipeline
 
-Ở mục 4.1, chúng ta làm việc với dữ liệu lưu trong DuckDB. Trong bài thực hành này, PostgreSQL lưu trữ dữ liệu ở các tầng Bronze, Silver và Gold cùng với kết quả kiểm tra chất lượng. Khi chúng ta chọn target `pipeline` trong dbt project `air_quality_dq`, DuckDB thực thi các truy vấn SQL và sử dụng extension `postgres` để đọc và ghi dữ liệu trên PostgreSQL.
+Ở mục 4.1, DuckDB đảm nhiệm cả việc lưu trữ và truy vấn dữ liệu. Trong môi trường thực tế, việc sử dụng chung một file DuckDB sẽ gặp hạn chế khi nhiều ứng dụng cần đọc và ghi dữ liệu đồng thời. Để giải quyết vấn đề này mà vẫn tận dụng được khả năng xử lý phân tích của DuckDB, chúng ta tách riêng hai vai trò sau.
+
+- **Storage – PostgreSQL:** Thay vì truy cập trực tiếp vào cùng một file dữ liệu, các ứng dụng kết nối đến PostgreSQL thông qua kiến trúc Client–Server. Khả năng truy cập đồng thời (*Concurrent Access*) giúp các ứng dụng phân tích khai thác dữ liệu tại Gold Published mà không phải chờ pipeline hoàn tất quá trình xử lý tại Silver và Gold Candidate.
+- **Query Engine – DuckDB:** Phần lớn truy vấn trong pipeline thuộc nhóm phân tích (OLAP), thường yêu cầu đọc và tổng hợp nhiều bản ghi trên một số ít cột. Trong khi PostgreSQL được thiết kế chủ yếu cho các tác vụ giao dịch (OLTP), DuckDB được tối ưu cho OLAP nhờ khả năng xử lý song song và thực hiện các phép toán theo vector. Vì vậy, chúng ta tiếp tục sử dụng DuckDB làm Query Engine.
+
+Khi chọn target `pipeline` trong dbt project `air_quality_dq`, DuckDB sử dụng extension `postgres` để đọc và ghi dữ liệu trực tiếp trên PostgreSQL.
 
 Đầu vào của pipeline là file `historical_air_quality_2021_en.csv` đã sử dụng ở Chương 3. Tại thư mục gốc của repository, chúng ta khai báo `POSTGRES_PORT` và `POSTGRES_PASSWORD` trong file `.env` theo mẫu `.env.example`, sau đó khởi động PostgreSQL bằng lệnh `docker compose up -d --wait`.
 
@@ -1335,7 +1340,7 @@ Từ lần đánh giá đầu vào (`initial_validation`) đến lần đánh gi
 
 ### 5.1. Monitoring and Alerting
 
-Sau Remediation, 77,22% số quan sát có giá trị AQI. Hai trạm có cùng tỷ lệ Completeness trong cả giai đoạn vẫn có thể thiếu AQI vào những thời điểm khác nhau. Chẳng hạn, một trạm có thể thiếu AQI rải rác qua các tháng, còn trạm kia thiếu toàn bộ AQI trong vài tháng liên tiếp. Để phân biệt hai trường hợp này, chúng ta cần theo dõi Completeness của từng trạm theo thời gian.
+Sau Remediation, 77,22% số quan sát có giá trị AQI. Tuy nhiên, tỷ lệ này được tính trên toàn bộ dữ liệu từ tháng 1 đến tháng 11/2021 nên chưa cho biết tình trạng thiếu AQI tập trung vào những tháng nào hay những trạm nào thường xuyên thiếu dữ liệu. Để trả lời những câu hỏi này, chúng ta cần theo dõi các chỉ số chất lượng trong suốt quá trình vận hành pipeline.
 
 **Data Quality Monitoring**
 
@@ -1348,7 +1353,9 @@ Sau Remediation, 77,22% số quan sát có giá trị AQI. Hai trạm có cùng 
 
 #### Quality Metrics and Trends
 
-Để tính Completeness theo tháng, chúng ta nhóm các quan sát trong `fact_aqi` theo tháng của ngày quan trắc `date_key`, rồi chia số quan sát có AQI cho tổng số quan sát của tất cả các trạm trong tháng đó. Trong Elementary, chỉ số `not_null_percent` của `elementary.column_anomalies` cho biết tỷ lệ này trên cột `aqi_index`. Chúng ta đặt `time_bucket` bằng một tháng để mỗi điểm trên biểu đồ tương ứng với một tháng.
+Để theo dõi xu hướng thay đổi của Completeness, chúng ta chia số quan sát có AQI cho tổng số quan sát của tất cả các trạm trong từng tháng. Do chỉ số này có thể dao động giữa các tháng, chúng ta áp dụng phương pháp phát hiện bất thường (*Anomaly Detection*) để đánh giá mức tăng hoặc giảm có nằm trong khoảng biến động thường thấy của dữ liệu lịch sử hay không.
+
+Trong Elementary, chúng ta sử dụng phép kiểm tra `elementary.column_anomalies` trên cột `aqi_index` của `fact_aqi`, trong đó `not_null_percent` tương ứng với Completeness và `time_bucket` quy định khoảng thời gian tổng hợp dữ liệu.
 
 ```yaml
 - elementary.column_anomalies:
@@ -1359,21 +1366,17 @@ Sau Remediation, 77,22% số quan sát có giá trị AQI. Hai trạm có cùng 
       exclude_detection_period_from_training: true
 ```
 
-Chúng ta chạy toàn bộ pipeline để cập nhật kết quả kiểm tra. Sau khi công bố dữ liệu, pipeline đánh giá ngưỡng cảnh báo tại từng trạm và phân tích biến động của Completeness theo tháng.
+Trong bài thực hành này, chúng ta chọn tháng 11 làm giai đoạn kiểm tra (*Detection Period*) và sử dụng dữ liệu từ tháng 1 đến hết tháng 10 làm giai đoạn tham chiếu (*Training Period*). Tham số `exclude_detection_period_from_training` được đặt thành `true` để giá trị của tháng đang kiểm tra không tham gia vào việc xác định khoảng biến động kỳ vọng. Chúng ta chạy pipeline để cập nhật kết quả kiểm tra và báo cáo.
 
 ```bash
 uv run python -m pipeline.run
 ```
 
-Cuối mỗi lần chạy, pipeline gọi lệnh `edr report` của Elementary CLI để tạo báo cáo HTML. Chúng ta mở `reports/elementary-report.html` trên trình duyệt hoặc tải lại trang nếu báo cáo vẫn đang mở từ lần chạy trước. Trong mục Test Results, chúng ta chọn `fact_aqi`, mở phép kiểm tra `column_anomalies` rồi thu nhỏ biểu đồ để xem toàn bộ chuỗi.
+Cuối mỗi lần chạy, pipeline gọi lệnh `edr report` của Elementary CLI để tạo báo cáo HTML. Chúng ta mở `reports/elementary-report.html` trên trình duyệt, chọn `fact_aqi` trong mục Test Results và mở phép kiểm tra `column_anomalies` để xem biểu đồ.
 
 ![Monthly AQI Completeness in Elementary](images/elementary-aqi-completeness-trend.png)
 
-Trên biểu đồ, mốc 01/12 đánh dấu thời điểm kết thúc kỳ đo tháng 11. Tỷ lệ quan sát có AQI giảm từ khoảng 85% ở đầu chuỗi xuống 64,86% vào tháng 10 rồi tăng lên 67,35% vào tháng 11. Phép kiểm tra phát hiện bất thường (*Anomaly Detection*) của Elementary so sánh tỷ lệ tháng 11 với mức biến động của các tháng trước.
-
-Dựa vào ngày quan trắc trong `fact_aqi`, pipeline tính tham số `days_back` để bao quát dữ liệu từ tháng 1 đến hết tháng 11/2021. Tham số `backfill_days` bằng số ngày của tháng cuối cùng có dữ liệu, nên giai đoạn kiểm tra (Detection Period) là tháng 11.
-
-Với `exclude_detection_period_from_training: true`, Elementary chỉ dùng dữ liệu từ tháng 1 đến hết tháng 10 làm cơ sở so sánh (Training Period). Completeness tháng 11 đạt 67,35% và có Z-score là −1,36, tức thấp hơn mức trung bình của 10 tháng trước 1,36 độ lệch chuẩn. Vì Z-score nằm trong khoảng từ −3 đến 3 nên phép kiểm tra trả về `Passed`.
+Quan sát Hình 18, chúng ta thấy Completeness tăng nhẹ từ 64,86% vào tháng 10 lên 67,35% vào tháng 11. Elementary trả về `Passed` vì Z-score của tháng 11 bằng −1,36, nằm trong ngưỡng từ −3 đến 3. Như vậy, dù gần một phần ba số quan sát trong tháng 11 vẫn thiếu AQI, tỷ lệ này chưa đến mức bất thường so với 10 tháng trước.
 
 #### Quality Reporting
 
@@ -1429,11 +1432,9 @@ Cả hai trạm đều có 9 lần quan trắc trong tháng 9/2021. Trạm `1248
 
 #### Data Quality Issue Management
 
-Trong 62 cảnh báo ở mục 5.1, mỗi cảnh báo ứng với một trạm trong một tháng. Nếu một trạm thiếu toàn bộ AQI trong nhiều tháng liên tiếp, chúng ta cần biết đợt thiếu dữ liệu bắt đầu từ khi nào và có bao nhiêu quan sát bị ảnh hưởng để quyết định nên kiểm tra trạm nào trước.
+Trong 62 cảnh báo ở mục 5.1, mỗi cảnh báo ứng với một trạm trong một tháng. Để xác định thời gian thiếu AQI và số quan sát bị ảnh hưởng, pipeline nhóm các tháng liên tiếp có cảnh báo `CRITICAL` theo từng trạm. Chuỗi bị gián đoạn khi một tháng có ít nhất một giá trị AQI hoặc không có bản ghi quan trắc. Với mỗi trạm, pipeline lưu đợt gần nhất vào Issue Log theo mã quy tắc `DQ-003` và mã trạm.
 
-Khi đánh giá cảnh báo, pipeline đọc `station_summary` tại Gold Published và nhóm các tháng liên tiếp có cảnh báo `CRITICAL` theo từng trạm. Chuỗi bị gián đoạn khi một tháng có ít nhất một giá trị AQI hoặc không có bản ghi quan trắc. Với mỗi trạm, pipeline lưu đợt gần nhất vào Issue Log theo mã quy tắc `DQ-003` và mã trạm.
-
-Nếu đã chạy bước cảnh báo ở mục 5.1, chúng ta có thể truy vấn ngay Issue Log. Khi cần cập nhật lại Issue Log từ dữ liệu đã công bố, chúng ta chạy riêng bước cảnh báo.
+Chúng ta có thể truy vấn Issue Log sau khi chạy bước cảnh báo ở mục 5.1 hoặc cập nhật lại từ `station_summary` tại Gold Published bằng lệnh sau.
 
 ```bash
 uv run python -m pipeline.alerts
@@ -1450,25 +1451,23 @@ ORDER BY consecutive_months DESC;
 
 ![Data Quality Issue Log](images/data-quality-issue-log.png)
 
-Trong tám trạm có tên trong Issue Log, trạm `1585` thiếu AQI suốt 11 tháng của bộ dữ liệu. Trạm `12488` vẫn có AQI trong tháng 3 nên chúng ta có thể đối chiếu dữ liệu trước và trong đợt thiếu AQI. Tháng 3/2021, trạm ghi nhận AQI ở 6 trong 9 lần quan trắc. Từ tháng 4 đến hết tháng 11, cả 80 quan sát đều thiếu AQI.
-
-Đối chiếu với CSV đầu vào, chúng ta thấy AQI đã thiếu ở cả 81 bản ghi trong tám tháng này. Sau khi loại một bản ghi trùng, số quan sát khớp với Issue Log. Trong cùng giai đoạn, toàn bộ quan sát của Thừa Thiên Huế đều đến từ trạm `12488`, nên địa phương này vẫn có bản ghi trong `aqi_city_ranking` nhưng không có thứ hạng. Khi so sánh thứ hạng qua các tháng, chúng ta cần kiểm tra cả những địa phương có `aqi_rank` bằng `NULL`.
+Trong tám trạm được ghi nhận tại Issue Log, trạm `1585` có số quan sát thiếu AQI nhiều nhất với 113 quan sát trong 11 tháng liên tiếp. Nếu chỉ xét số lượng và thời gian thiếu dữ liệu, chúng ta sẽ ưu tiên xử lý trạm này trước trạm `12488` với 80 quan sát thiếu AQI trong tám tháng. Tuy nhiên, nếu báo cáo xếp hạng AQI hằng tháng cần bao phủ đầy đủ các địa phương, trạm `12488` lại là trường hợp đáng chú ý. Trong giai đoạn này, đây là trạm duy nhất cung cấp dữ liệu cho Thừa Thiên Huế, khiến địa phương không thể tham gia xếp hạng suốt tám tháng. Vì vậy, khi xác định mức độ ưu tiên (*Priority*), chúng ta cần xem xét việc thiếu dữ liệu ảnh hưởng thế nào đến báo cáo và liệu có nguồn dữ liệu khác để thay thế hay không.
 
 #### Data Quality Governance
 
-Với trạm `12488`, nhóm phụ trách pipeline cần phối hợp với bên cung cấp dữ liệu để xác minh nguyên nhân thiếu AQI. Nếu việc thiếu AQI ảnh hưởng đến báo cáo xếp hạng, các bên cũng cần thống nhất ai có quyền điều chỉnh yêu cầu chất lượng trong Data Contract.
+Sau khi xác định mức độ ưu tiên, chúng ta cần phân công trách nhiệm xử lý vấn đề và xác định ai có quyền quyết định những thay đổi đối với yêu cầu chất lượng dữ liệu.
 
 **Data Quality Governance**
 
 > Là việc xác định quyền ra quyết định và trách nhiệm của các bên đối với chất lượng dữ liệu.
 
-Với trạm `12488`, Data Engineer có thể ghi lại kết quả đối chiếu giữa CSV và Issue Log để Data Steward phối hợp với Data Producer kiểm tra dữ liệu quan trắc gốc. Data Consumer xác định những báo cáo chịu ảnh hưởng, từ đó Data Owner xem xét liệu có cần điều chỉnh tiêu chí chất lượng đã thống nhất trong Data Contract ở chương 2 hay không.
+Đối với trạm `12488`, việc đối chiếu với CSV đầu vào cho thấy AQI đã thiếu từ nguồn. Do đó, nhóm phụ trách pipeline cần phối hợp với bên cung cấp dữ liệu để xác minh nguyên nhân, đồng thời trao đổi với bên sử dụng để đánh giá ảnh hưởng đến báo cáo xếp hạng AQI.
 
-[Data Quality Issue Resolution Workflow (PDF)](images/collaborative-issue-resolution.pdf)
+[Vai trò và trách nhiệm của các bên trong xử lý vấn đề chất lượng dữ liệu (PDF)](images/collaborative-issue-resolution.pdf)
 
-Trong Issue Log, vấn đề tại trạm `12488` vẫn ở trạng thái `Open`. Khi tiếp nhận xử lý, người phụ trách có thể chuyển sang `In Progress` và ghi lại kết quả xác minh. Nếu bên cung cấp bổ sung dữ liệu hợp lệ, chúng ta chạy lại pipeline, kiểm tra Completeness của trạm và đối chiếu thứ hạng của Thừa Thiên Huế trong tám tháng bị ảnh hưởng trước khi chuyển sang `Resolved`.
+Trong Issue Log, vấn đề tại trạm `12488` vẫn ở trạng thái `Open`. Khi tiếp nhận xử lý, người phụ trách có thể chuyển sang `In Progress` và ghi lại kết quả xác minh. Nếu bên cung cấp bổ sung dữ liệu hợp lệ, chúng ta chạy lại pipeline để kiểm tra Completeness của trạm và đối chiếu thứ hạng của Thừa Thiên Huế trước khi chuyển sang `Resolved`.
 
-Kết quả theo dõi cũng giúp chúng ta cải tiến cách ưu tiên xử lý cảnh báo (*Continuous Improvement*). Chẳng hạn, trạm `1585` thiếu 113 giá trị AQI trong 11 tháng, còn trạm `11778` thiếu 6 giá trị trong một tháng. Dù cả hai cùng nhận cảnh báo `CRITICAL`, nếu ưu tiên các đợt kéo dài và ảnh hưởng đến nhiều quan sát, chúng ta sẽ kiểm tra trạm `1585` trước.
+Trong bài thực hành này, chúng ta đã từng bước cải tiến cách theo dõi chất lượng dữ liệu (*Continuous Improvement*). Từ kết quả ghi nhận 482 quan sát thiếu AQI sau Remediation, chúng ta đã bổ sung cảnh báo theo từng trạm và từng tháng, sau đó nhóm các cảnh báo `CRITICAL` liên tiếp vào Issue Log để theo dõi thời gian kéo dài và số quan sát bị ảnh hưởng trong từng đợt.
 
 ## Phụ lục
 

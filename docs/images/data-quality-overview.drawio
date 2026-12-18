@@ -1,15 +1,9 @@
 <mxfile host="Electron">
   <diagram id="dq-v10" name="Overview">
-    <mxGraphModel dx="1234" dy="38" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1600" pageHeight="650" background="none" math="0" shadow="0">
+    <mxGraphModel dx="1497" dy="191" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1600" pageHeight="650" background="none" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="accent" parent="1" style="rounded=1;arcSize=20;fillColor=#2F9E5B;strokeColor=none;" value="" vertex="1">
-          <mxGeometry height="54" width="7" x="260" y="735" as="geometry" />
-        </mxCell>
-        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontColor=#25342E;fontFamily=Figtree;fontSize=48;" value="Data Quality Engineering" vertex="1">
-          <mxGeometry height="64" width="548" x="282" y="730" as="geometry" />
-        </mxCell>
         <mxCell id="cOr2aFh4I0OpmTiDKJvX-4" edge="1" parent="1" source="cOr2aFh4I0OpmTiDKJvX-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;strokeColor=#2F9E5B;strokeWidth=2.1;endArrow=block;endFill=1;endSize=9;dashed=1;dashPattern=7 4;" target="cOr2aFh4I0OpmTiDKJvX-12">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
