@@ -6,7 +6,7 @@ Elementary dùng lịch sử tỷ lệ quan sát có AQI theo tháng để xác 
 
 Sau khi dbt chạy, `pipeline.monitor_monthly` chỉ chuẩn hóa metadata của lần chạy tương ứng theo `invocation_id`. Các lần biên dịch lỗi vẫn giữ trạng thái `error` trong lịch sử của `not_null_percent`. Result Query đọc các điểm dữ liệu của từng lần chạy từ `observability.elementary.test_result_rows` qua kết nối DuckDB có alias `observability`.
 
-Chạy `uv run python -m pipeline.monitor_monthly` để thực thi native column_anomalies trên fact_aqi.aqi_index với metric not_null_percent theo tháng. Bước này cũng được gọi sau Publish trong pipeline.run. Sau đó sinh lại báo cáo Elementary bằng lệnh edr report bên dưới và mở reports/elementary-report.html. Chọn Test Results, fact_aqi, column_anomalies và zoom-out để xem chuỗi dữ liệu.
+Chạy `uv run python -m pipeline.monitor_monthly` để thực thi native column_anomalies trên fact_aqi.aqi_index với metric not_null_percent theo tháng. Bước này cũng được gọi sau Publish trong pipeline.run. Sau đó sinh lại báo cáo Elementary bằng lệnh edr report bên dưới và mở artifacts/reports/elementary-report.html. Chọn Test Results, fact_aqi, column_anomalies và zoom-out để xem chuỗi dữ liệu.
 
 Đây là phân tích lại dữ liệu lịch sử. Lệnh xác định đầu tháng tiếp theo từ ngày quan sát lớn nhất và dùng làm mốc đánh giá qua custom_run_started_at của Elementary. Biến này được mã nguồn upstream ghi dành cho kiểm thử, được dùng riêng trong lệnh phân tích lịch sử, không thay đổi ngày quan sát hoặc thời gian thực thi pipeline. Không còn dùng detection_delay nhiều năm. Không nên áp dụng cấu hình này như một cơ chế monitoring thời gian thực.
 
@@ -14,7 +14,7 @@ Anomaly test chỉ được bật khi enable_monthly_monitoring=true và mang ta
 
 ## Cảnh báo Completeness theo trạm và tháng
 
-Chạy `uv run python -m pipeline.alerts` để đánh giá dữ liệu tại Gold Published. Luồng `pipeline.run` cũng gọi bước này sau khi Publish thành công. Kết quả được in ra terminal và lưu tại `reports/station-completeness-alerts.json`, ghi đè bản báo cáo trước. Đây là cảnh báo nội bộ, chưa gửi thông báo đến người nhận và chưa lưu lịch sử cảnh báo.
+Chạy `uv run python -m pipeline.alerts` để đánh giá dữ liệu tại Gold Published. Luồng `pipeline.run` cũng gọi bước này sau khi Publish thành công. Kết quả được in ra terminal và lưu tại `artifacts/reports/station-completeness-alerts.json`, ghi đè bản báo cáo trước. Đây là cảnh báo nội bộ, chưa gửi thông báo đến người nhận và chưa lưu lịch sử cảnh báo.
 
 Chính sách minh họa phát CRITICAL khi mọi quan sát của một trạm trong tháng đều thiếu AQI, WARNING khi tỷ lệ có AQI thấp hơn 80% và vẫn có ít nhất một giá trị AQI. Có thể đổi ngưỡng bằng `--warning-below 90`. Ngưỡng 80% là lựa chọn phục vụ tutorial, cần thống nhất với chủ sở hữu dữ liệu khi áp dụng thực tế. Severity của cảnh báo này thể hiện mức ưu tiên điều tra và không thay đổi chính sách non-blocking của DQ-003 hoặc Publication Quality Gate.
 
@@ -32,7 +32,7 @@ Chạy các lệnh PowerShell dưới đây từ thư mục gốc repository.
 
 ```powershell
 uv run python -m pipeline.report_gx
-Start-Process ./reports/gx/uncommitted/data_docs/local_site/index.html
+Start-Process ./artifacts/reports/gx/uncommitted/data_docs/local_site/index.html
 ```
 
 Lệnh sử dụng lại bước chuẩn bị, remediation và tám Expectation hiện có trên dataset nguồn. Đây là lần kiểm tra phục vụ báo cáo, không gắn với một pipeline_run_id đã công bố. Kết quả native được lưu trong File Data Context, các lần chạy tiếp theo được giữ trong lịch sử. Lệnh không cập nhật Bronze hoặc Gold Published.
@@ -43,19 +43,21 @@ Tên ảnh dự kiến `gx-validation-results.png` và `gx-aqi-completeness.png`
 
 ## Elementary OSS
 
-Metadata Elementary được lưu tại `reports/elementary.duckdb`. Dữ liệu nghiệp vụ và Quality Results Store tiếp tục ở PostgreSQL. Đặt biến môi trường `DQ_REPORT_DB` thành đường dẫn tuyệt đối để dbt và Elementary sử dụng cùng một tệp.
+Metadata Elementary được lưu tại `artifacts/reports/elementary.duckdb`. Dữ liệu nghiệp vụ và Quality Results Store tiếp tục ở PostgreSQL. Đặt biến môi trường `DQ_REPORT_DB` thành đường dẫn tuyệt đối để dbt và Elementary sử dụng cùng một tệp.
 
 ```powershell
 uv sync
-New-Item -ItemType Directory -Force -Path reports | Out-Null
-$env:DQ_REPORT_DB = Join-Path $PWD.Path "reports/elementary.duckdb"
+New-Item -ItemType Directory -Force -Path artifacts/reports | Out-Null
+$env:DBT_LOG_PATH = Join-Path $PWD.Path 'artifacts/logs'
+$env:DQ_REPORT_DB = Join-Path $PWD.Path "artifacts/reports/elementary.duckdb"
 uv run python -m dotenv -f .env run -- dbt deps --project-dir dbt --profiles-dir dbt
 uv run python -m dotenv -f .env run -- dbt run --select elementary --target pipeline --project-dir dbt --profiles-dir dbt
 uv run python -m dotenv -f .env run -- dbt test --target pipeline --project-dir dbt --profiles-dir dbt
+$edrTarget = Join-Path $PWD.Path 'artifacts/edr_target'
 Push-Location dbt
-uv run edr report --profiles-dir . --profile-target pipeline --project-dir . --file-path ../reports/elementary-report.html --open-browser false
+uv run edr report --target-path $edrTarget --profiles-dir . --profile-target pipeline --project-dir . --file-path ../artifacts/reports/elementary-report.html --open-browser false
 Pop-Location
-Start-Process ./reports/elementary-report.html
+Start-Process ./artifacts/reports/elementary-report.html
 ```
 
 Chạy dbt từ thư mục `dbt` khi dùng các lệnh khác của tutorial. Các lệnh trên không chạy lại models nghiệp vụ. Nếu cần thống kê thời gian chạy models nghiệp vụ mới trong Elementary, chạy lại quy trình run, test và publish của mục 4.2.

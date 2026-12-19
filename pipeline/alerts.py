@@ -112,8 +112,8 @@ def main():
                   policy="Illustrative operational policy. Does not change publication eligibility.",
                   warning_below_pct=args.warning_below, critical_when="No non-null AQI observations",
                   evaluated_groups=evaluated, alerts=alerts)
-    output = ROOT / "reports/station-completeness-alerts.json"
-    output.parent.mkdir(exist_ok=True)
+    output = ROOT / "artifacts/reports/station-completeness-alerts.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     print(f"STATION COMPLETENESS ALERTS evaluated={evaluated} alerts={len(alerts)}")
     print(f"ISSUES updated={len(issues)}")

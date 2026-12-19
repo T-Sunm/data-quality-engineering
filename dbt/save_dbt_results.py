@@ -78,7 +78,7 @@ record = {
     "results": results
 }
 
-output_dir = Path("../results")
+output_dir = Path("../artifacts/results")
 output_dir.mkdir(parents=True, exist_ok=True)
 
 output_path = output_dir / f"dbt_tests_{run_id}.json"

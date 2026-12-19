@@ -39,7 +39,7 @@ The [input CSV](data/historical_air_quality_2021_en.csv) contains 3,415 observat
 ```powershell
 uv sync --locked
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-New-Item -ItemType Directory -Force -Path reports | Out-Null
+New-Item -ItemType Directory -Force -Path artifacts/reports | Out-Null
 ```
 
 Set a nonempty `POSTGRES_PASSWORD` in `.env` before starting PostgreSQL. The default host port is `5433`. Compose runs [the initialization SQL](postgres/init.sql) when it creates the database volume for the first time.
@@ -50,7 +50,8 @@ Set `DQ_REPORT_DB` to an absolute path so dbt and Elementary share the same loca
 
 ```powershell
 docker compose up -d --wait
-$env:DQ_REPORT_DB = Join-Path $PWD.Path 'reports/elementary.duckdb'
+$env:DBT_LOG_PATH = Join-Path $PWD.Path 'artifacts/logs'
+$env:DQ_REPORT_DB = Join-Path $PWD.Path 'artifacts/reports/elementary.duckdb'
 uv run --env-file .env dbt deps --project-dir dbt --profiles-dir dbt
 uv run --env-file .env dbt run --select elementary --target pipeline --project-dir dbt --profiles-dir dbt
 ```
@@ -65,8 +66,8 @@ Check the exit code and run timestamp first. The runner attempts to refresh the 
 
 | Output | What to inspect |
 | --- | --- |
-| `reports/elementary-report.html` | Test history, model dependencies and monthly AQI completeness |
-| `reports/station-completeness-alerts.json` | Latest station-month warnings and critical alerts after publication |
+| `artifacts/reports/elementary-report.html` | Test history, model dependencies and monthly AQI completeness |
+| `artifacts/reports/station-completeness-alerts.json` | Latest station-month warnings and critical alerts after publication |
 
 The [monitoring guide](docs/monitoring.md) explains how to generate Great Expectations Data Docs and interpret the historical reports.
 
@@ -101,10 +102,13 @@ data-quality-engineering/
 │   ├── images/
 │   ├── latex/
 │   ├── research/                            # Roadmap, outline and topic references
+│   │   └── scripts/                         # Reference collection utilities
 │   └── slides/
-├── reports/                                 # Local monitoring outputs (ignored)
-├── results/                                 # Saved examples of test results
-├── scripts/                                 # Research utilities
+├── artifacts/
+│   ├── results/                             # Three tracked JSON examples, new runs ignored
+│   ├── reports/                             # GX, Elementary and station alerts (local)
+│   ├── logs/                                # dbt logs (local)
+│   └── edr_target/                          # Elementary working files (local)
 ├── tests/                                   # Python tests
 ├── .env.example
 ├── compose.yaml

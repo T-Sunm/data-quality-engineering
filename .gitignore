@@ -223,6 +223,11 @@ __marimo__/
 .streamlit/secrets.toml
 
 /data/processed/
-/reports/
+/artifacts/*
+!/artifacts/results/
+/artifacts/results/*
+!/artifacts/results/air_quality_assessment_0f6ea2f858144adbb5d647959a144ae1.json
+!/artifacts/results/air_quality_assessment_ae66220495a04650be185e3d73a6996f.json
+!/artifacts/results/dbt_tests_463c80b8-f641-432b-a1f7-ddcc4fcdd3ee.json
 edr_target/
 *.drawio.bkp

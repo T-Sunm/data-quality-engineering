@@ -11,8 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     load_dotenv(ROOT / ".env")
-    os.environ.setdefault("DQ_REPORT_DB", str(ROOT / "reports/elementary.duckdb"))
-    (ROOT / "reports").mkdir(exist_ok=True)
+    os.environ.setdefault("DBT_LOG_PATH", str(ROOT / "artifacts/logs"))
+    os.environ.setdefault("DQ_REPORT_DB", str(ROOT / "artifacts/reports/elementary.duckdb"))
+    (ROOT / "artifacts/reports").mkdir(parents=True, exist_ok=True)
     dbt = ROOT / "dbt"
     failures = []
 
@@ -37,7 +38,8 @@ def main():
     # Reporting still runs after a failed validation or dbt command.
     execute(["uv", "run", "edr", "report", "--profiles-dir", ".",
              "--profile-target", "pipeline", "--project-dir", ".",
-             "--file-path", str(ROOT / "reports/elementary-report.html"),
+             "--target-path", str(ROOT / "artifacts/edr_target"),
+             "--file-path", str(ROOT / "artifacts/reports/elementary-report.html"),
              "--open-browser", "false"], dbt)
     if failures:
         print("Failed commands", failures)

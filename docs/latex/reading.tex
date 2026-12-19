@@ -2152,7 +2152,7 @@ Khi cùng một phép kiểm tra được thực thi qua nhiều lần xử lý,
 Là nơi lưu trữ kết quả kiểm tra chất lượng dữ liệu cùng các thông tin về quy tắc, phạm vi, tiêu chí và lần thực thi tương ứng.
 \end{infobox}
 
-Ở chương 3, chúng ta đã lưu kết quả Assessment và Reassessment dưới dạng JSON trong thư mục \texttt{results/}. Thư mục này tiếp tục lưu kết quả từ dbt, được trích xuất từ hai \textbf{dbt Artifacts} trong thư mục \texttt{target/}:
+Ở chương 3, chúng ta đã lưu kết quả Assessment và Reassessment dưới dạng JSON trong thư mục \texttt{artifacts/results/}. Thư mục này tiếp tục lưu kết quả từ dbt, được trích xuất từ hai \textbf{dbt Artifacts} trong thư mục \texttt{target/}:
 
 \begin{itemize}
 \item \textbf{\texttt{run\_results.json}:} Chứa trạng thái, số vi phạm và thông tin thực thi của các tests.
@@ -2641,7 +2641,7 @@ uv run python -m pipeline.run
 \endgroup
 
 
-Cuối mỗi lần chạy, pipeline gọi lệnh \texttt{edr report} của Elementary CLI để tạo báo cáo HTML. Chúng ta mở \texttt{reports/elementary-report.html} trên trình duyệt, chọn \texttt{fact\_aqi} trong mục Test Results và mở phép kiểm tra \texttt{column\_anomalies} để xem biểu đồ.
+Cuối mỗi lần chạy, pipeline gọi lệnh \texttt{edr report} của Elementary CLI để tạo báo cáo HTML. Chúng ta mở \texttt{artifacts/reports/elementary-report.html} trên trình duyệt, chọn \texttt{fact\_aqi} trong mục Test Results và mở phép kiểm tra \texttt{column\_anomalies} để xem biểu đồ.
 
 \begin{figure}[H]
   \centering
@@ -2654,7 +2654,7 @@ Quan sát Hình 18, chúng ta thấy Completeness tăng nhẹ từ 64,86\% vào 
 
 \subsubsection{Báo cáo chất lượng dữ liệu}
 
-Để xem những quan sát thiếu AQI chiếm bao nhiêu phần trăm trong cả batch, chúng ta mở GX Data Docs tại \texttt{reports/gx/uncommitted/data\_docs/local\_site/index.html} và chọn lần kiểm tra sau Remediation. Tỷ lệ 87,5\% trong mục Statistics cho biết 7 trong 8 Expectation đạt yêu cầu. Riêng phần AQI index ghi nhận 482 trong số 2.116 quan sát thiếu AQI (22,78\%), tương ứng với mức Completeness 77,22\%.
+Để xem những quan sát thiếu AQI chiếm bao nhiêu phần trăm trong cả batch, chúng ta mở GX Data Docs tại \texttt{artifacts/reports/gx/uncommitted/data\_docs/local\_site/index.html} và chọn lần kiểm tra sau Remediation. Tỷ lệ 87,5\% trong mục Statistics cho biết 7 trong 8 Expectation đạt yêu cầu. Riêng phần AQI index ghi nhận 482 trong số 2.116 quan sát thiếu AQI (22,78\%), tương ứng với mức Completeness 77,22\%.
 
 \begin{figure}[H]
   \centering
@@ -2716,7 +2716,7 @@ uv run python -m pipeline.alerts
 \endgroup
 
 
-Trong 218 nhóm quan sát theo trạm và tháng, có 62 nhóm phát sinh cảnh báo. Pipeline hiển thị kết quả trên terminal và lưu vào \texttt{reports/station-completeness-alerts.json}.
+Trong 218 nhóm quan sát theo trạm và tháng, có 62 nhóm phát sinh cảnh báo. Pipeline hiển thị kết quả trên terminal và lưu vào \texttt{artifacts/reports/station-completeness-alerts.json}.
 
 \begingroup
 \lstset{language={}}

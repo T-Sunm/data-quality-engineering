@@ -10,8 +10,7 @@ from crawl4ai.content_filter_strategy import PruningContentFilterLXML
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 
 
-ROOT = Path(__file__).resolve().parents[1]
-DOCS = ROOT / "docs" / "research"
+DOCS = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"(?<!!)\[[^]]+\]\((https?://[^\s)]+)(?:\s+[^)]*)?\)|<(https?://[^>]+)>")
 HEADING = re.compile(r"^##\s+(.+?)\s*#*\s*$")
 CHAPTER = re.compile(r"^\|\s*\*\*(\d{2}\.\s+[^*]+)\*\*\s*\|")

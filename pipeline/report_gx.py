@@ -9,7 +9,8 @@ from pipeline.validation import assess
 
 
 def reporting_context():
-    context = gx.get_context(mode="file", project_root_dir=str(ROOT / "reports"))
+    (ROOT / "artifacts/reports").mkdir(parents=True, exist_ok=True)
+    context = gx.get_context(mode="file", project_root_dir=str(ROOT / "artifacts/reports"))
     # Reuse definitions on subsequent executions while retaining validation history.
     for collection, name in [
         (context.checkpoints, "air_quality_reporting"),

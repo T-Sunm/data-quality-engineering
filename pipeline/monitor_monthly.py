@@ -45,8 +45,10 @@ def normalize_monthly_results(database, invocation_id):
 
 
 def main():
+    (ROOT / "artifacts/reports").mkdir(parents=True, exist_ok=True)
     load_dotenv(ROOT / '.env')
-    os.environ.setdefault('DQ_REPORT_DB', str(ROOT / 'reports/elementary.duckdb'))
+    os.environ.setdefault("DBT_LOG_PATH", str(ROOT / "artifacts/logs"))
+    os.environ.setdefault('DQ_REPORT_DB', str(ROOT / 'artifacts/reports/elementary.duckdb'))
     with psycopg.connect(host='127.0.0.1', port=os.getenv('POSTGRES_PORT', '5433'),
                          user='air_quality', dbname='air_quality_dq',
                          password=os.environ['POSTGRES_PASSWORD']) as conn:
