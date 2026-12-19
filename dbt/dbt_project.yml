@@ -32,8 +32,6 @@ models:
     +schema: elementary
     +enabled: "{{ target.name == 'pipeline' }}"
   air_quality_dq:
-    example:
-      +enabled: false
     pipeline:
       +enabled: "{{ target.name == 'pipeline' }}"
       +materialized: table

@@ -75,7 +75,7 @@ The Results Store is shown separately for readability but can use a separate sch
 
 ### 3.1 Source Data
 
-The project uses the historical Air Quality CSV described in `docs/data.md`.
+The project uses the historical Air Quality CSV described in `docs/dataset.md`.
 
 Before implementation:
 - Inspect the source structure and business meaning.
@@ -104,7 +104,7 @@ The ingestion decision is:
 
 The pipeline evaluates the GX results against the applicable quality policy. A failure of a mandatory check, or the inability to complete that check, blocks ingestion. Non-blocking findings may be recorded as warnings where the policy allows them.
 
-The skipped and deduplicated row counts in `docs/data.md` describe the current load. They are observations to examine before choosing acceptance criteria, not thresholds already approved for the tutorial.
+The skipped and deduplicated row counts in `docs/dataset.md` describe the current load. They are observations to examine before choosing acceptance criteria, not thresholds already approved for the tutorial.
 
 Persist GX validation results in the Results Store for both accepted and blocked inputs. Record the run identifier, dataset scope, execution time, rule identifier, observed result, and validation status. GX does not need to use DuckDB to write its results to PostgreSQL.
 

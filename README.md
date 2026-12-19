@@ -14,10 +14,10 @@ Follow the notebooks in order to see how each decision affects the next step.
 
 | Step | Question |
 | --- | --- |
-| [1. Profile](notebooks/air_quality_profiling.ipynb) | Which fields are missing, and which station–time pairs repeat? |
-| [2. Assess](notebooks/air_quality_assessment.ipynb) | Which records violate the quality rules? |
-| [3. Investigate](notebooks/air_quality_issues.ipynb) | How do missing values and conflicting observations affect analysis? |
-| [4. Remediate](notebooks/air_quality_remediation.ipynb) | Which records can we keep, consolidate or quarantine? |
+| [1. Profile](notebooks/01_profiling.ipynb) | Which fields are missing, and which station–time pairs repeat? |
+| [2. Assess](notebooks/02_assessment.ipynb) | Which records violate the quality rules? |
+| [3. Investigate](notebooks/03_issues.ipynb) | How do missing values and conflicting observations affect analysis? |
+| [4. Remediate](notebooks/04_remediation.ipynb) | Which records can we keep, consolidate or quarantine? |
 
 ## Pipeline architecture
 
@@ -32,14 +32,14 @@ Follow the notebooks in order to see how each decision affects the next step.
 
 Use Python 3.14 or later, [uv](https://docs.astral.sh/uv/) and Docker with Compose. Run the following PowerShell commands from the repository root.
 
-**Bring the input CSV.** The dataset is not included in this repository. Place the original export at `data/historical_air_quality_2021_en.csv`. The [dataset notes](docs/data.md) describe the expected columns and provenance limitations. You can read the tutorial and inspect the diagrams without the file.
+The [input CSV](data/historical_air_quality_2021_en.csv) contains 3,415 observations. See the [dataset notes](docs/dataset.md) for field definitions and provenance. The pipeline reads the CSV directly. The notebooks generate local files in `data/processed/`.
 
 ### 1. Prepare the environment
 
 ```powershell
 uv sync --locked
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-New-Item -ItemType Directory -Force -Path data, reports | Out-Null
+New-Item -ItemType Directory -Force -Path reports | Out-Null
 ```
 
 Set a nonempty `POSTGRES_PASSWORD` in `.env` before starting PostgreSQL. The default host port is `5433`. Compose runs [the initialization SQL](postgres/init.sql) when it creates the database volume for the first time.
@@ -51,8 +51,8 @@ Set `DQ_REPORT_DB` to an absolute path so dbt and Elementary share the same loca
 ```powershell
 docker compose up -d --wait
 $env:DQ_REPORT_DB = Join-Path $PWD.Path 'reports/elementary.duckdb'
-uv run --env-file .env dbt deps --project-dir air_quality_dq --profiles-dir air_quality_dq
-uv run --env-file .env dbt run --select elementary --target pipeline --project-dir air_quality_dq --profiles-dir air_quality_dq
+uv run --env-file .env dbt deps --project-dir dbt --profiles-dir dbt
+uv run --env-file .env dbt run --select elementary --target pipeline --project-dir dbt --profiles-dir dbt
 ```
 
 ### 3. Process the batch and inspect the results
@@ -68,16 +68,48 @@ Check the exit code and run timestamp first. The runner attempts to refresh the 
 | `reports/elementary-report.html` | Test history, model dependencies and monthly AQI completeness |
 | `reports/station-completeness-alerts.json` | Latest station-month warnings and critical alerts after publication |
 
-The [monitoring guide](docs/monitoring-reports.md) explains how to generate Great Expectations Data Docs and interpret the historical reports.
+The [monitoring guide](docs/monitoring.md) explains how to generate Great Expectations Data Docs and interpret the historical reports.
 
-## Repository guide
+## Repository structure
 
-| Path | Contents |
-| --- | --- |
-| [docs/](docs/) | Tutorial, dataset notes, diagrams, LaTeX source and topic references |
-| [notebooks/](notebooks/) | Interactive profiling, assessment and remediation exercises |
-| [pipeline/](pipeline/) | Python entry points for ingestion, publication, reporting and monitoring |
-| [air_quality_dq/](air_quality_dq/) | dbt project with SQL models, macros and data tests |
-| [postgres/](postgres/) | Database initialization scripts |
-| [tests/](tests/) | Python tests for publication, alerts and monthly monitoring |
-| [results/](results/) | Saved examples of validation and dbt test results |
+~~~text
+data-quality-engineering/
+├── data/
+│   ├── historical_air_quality_2021_en.csv   # Raw input
+│   └── processed/                           # Local notebook outputs (ignored)
+├── notebooks/
+│   ├── 01_profiling.ipynb
+│   ├── 02_assessment.ipynb
+│   ├── 03_issues.ipynb
+│   ├── 04_remediation.ipynb
+│   └── air_quality_checks.py
+├── pipeline/                                # Ingestion, publication and monitoring
+│   └── run.py                               # Pipeline entry point
+├── dbt/
+│   ├── models/                              # Staging, Silver and Gold candidate models
+│   ├── macros/
+│   ├── tests/                               # SQL assertions
+│   ├── dbt_project.yml
+│   └── profiles.yml
+├── postgres/
+│   └── init.sql
+├── docs/
+│   ├── tutorial.md
+│   ├── architecture.md
+│   ├── dataset.md
+│   ├── monitoring.md
+│   ├── images/
+│   ├── latex/
+│   ├── research/                            # Roadmap, outline and topic references
+│   └── slides/
+├── reports/                                 # Local monitoring outputs (ignored)
+├── results/                                 # Saved examples of test results
+├── scripts/                                 # Research utilities
+├── tests/                                   # Python tests
+├── .env.example
+├── compose.yaml
+├── pyproject.toml
+└── uv.lock
+~~~
+
+See the [architecture notes](docs/architecture.md) and [dbt project guide](dbt/README.md) for implementation details.

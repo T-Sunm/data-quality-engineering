@@ -167,7 +167,7 @@ Các kỹ thuật này có thể được áp dụng ở cấp độ cột, nhi�
 
 #### Applying Data Profiling to the Air Quality Dataset
 
-Trong chương này, chúng ta chạy lần lượt các cell trong notebook của từng mục vì các đoạn mã có dấu `...` chỉ trích một phần nội dung. Đầu tiên, chúng ta mở `notebooks/air_quality_profiling.ipynb` và đọc CSV dưới dạng chuỗi để xem dữ liệu gốc biểu diễn các giá trị thiếu như thế nào.
+Trong chương này, chúng ta chạy lần lượt các cell trong notebook của từng mục vì các đoạn mã có dấu `...` chỉ trích một phần nội dung. Đầu tiên, chúng ta mở `notebooks/01_profiling.ipynb` và đọc CSV dưới dạng chuỗi để xem dữ liệu gốc biểu diễn các giá trị thiếu như thế nào.
 
 ```python
 df = pd.read_csv(
@@ -339,7 +339,7 @@ Chúng ta dùng Great Expectations (GX Core) để kiểm tra dữ liệu trong 
 | **Validation Definition** | Liên kết Batch Definition với Expectation Suite. |
 | **Validation Result** | Ghi nhận kết quả của từng Expectation. |
 
-Trong `notebooks/air_quality_assessment.ipynb`, chúng ta chạy lần lượt các cell để kiểm tra toàn bộ DataFrame trong một batch. Notebook dùng các hàm trong `air_quality_checks.py` để áp dụng cùng tám quy tắc trước và sau Remediation.
+Trong `notebooks/02_assessment.ipynb`, chúng ta chạy lần lượt các cell để kiểm tra toàn bộ DataFrame trong một batch. Notebook dùng các hàm trong `air_quality_checks.py` để áp dụng cùng tám quy tắc trước và sau Remediation.
 
 #### Implementing Data Quality Rules
 
@@ -428,7 +428,7 @@ Một bản ghi thiếu cả mã trạm và AQI sẽ xuất hiện trong kết q
 
 #### Identifying Data Quality Issues
 
-Trong `notebooks/air_quality_issues.ipynb`, chúng ta dùng lại `build_rules()` để tìm các bản ghi vi phạm bốn quy tắc chưa đạt ở mục 3.2. Mỗi dòng của `issues` ứng với một bản ghi. Một ô có giá trị `True` khi bản ghi thuộc phạm vi kiểm tra nhưng không đạt yêu cầu (`eligible & ~passed`).
+Trong `notebooks/03_issues.ipynb`, chúng ta dùng lại `build_rules()` để tìm các bản ghi vi phạm bốn quy tắc chưa đạt ở mục 3.2. Mỗi dòng của `issues` ứng với một bản ghi. Một ô có giá trị `True` khi bản ghi thuộc phạm vi kiểm tra nhưng không đạt yêu cầu (`eligible & ~passed`).
 
 ```python
 rules = build_rules(prepared)
@@ -654,7 +654,7 @@ Với Air Quality Dataset, nếu loại bỏ mọi quan sát thiếu AQI, chúng
 
 #### Implementing Data Quality Remediation
 
-Trong `notebooks/air_quality_remediation.ipynb`, chúng ta dùng mã trạm và thời điểm đã chuẩn hóa làm khóa quan sát. Những bản ghi không có khóa hợp lệ và những nhóm cùng khóa có nhiều giá trị AQI khác nhau được đưa vào `quarantine` kèm lý do cách ly.
+Trong `notebooks/04_remediation.ipynb`, chúng ta dùng mã trạm và thời điểm đã chuẩn hóa làm khóa quan sát. Những bản ghi không có khóa hợp lệ và những nhóm cùng khóa có nhiều giá trị AQI khác nhau được đưa vào `quarantine` kèm lý do cách ly.
 
 ```python
 key_columns = ["_station_id", "_observation_time"]
@@ -845,7 +845,7 @@ Cả hai loại đều sử dụng truy vấn SQL để tìm những dòng vi ph
 
 Để thực hiện các truy vấn SQL mà dbt tạo ra từ các models và tests, chúng ta cần một Query Engine. Trong bài thực hành này, chúng ta lựa chọn DuckDB vì công cụ này được tối ưu cho các tác vụ phân tích (OLAP) và có thể chạy trực tiếp trên máy mà không cần thiết lập database server.
 
-Chúng ta chuyển vào thư mục `air_quality_dq` để chạy các lệnh dbt. Tại đây, dbt sử dụng adapter `dbt-duckdb` để kết nối với DuckDB theo cấu hình được khai báo trong `profiles.yml`.
+Chúng ta chuyển vào thư mục `dbt` để chạy các lệnh dbt. Tại đây, dbt sử dụng adapter `dbt-duckdb` để kết nối với DuckDB theo cấu hình được khai báo trong `profiles.yml`.
 
 ```yaml
 air_quality_dq:
@@ -1177,7 +1177,7 @@ Trong số 3.415 bản ghi đầu vào, pipeline loại khỏi tập dữ liệu
 
 ##### Data Transformation
 
-Chúng ta chuyển vào thư mục `air_quality_dq` để dbt tạo các bảng chi tiết tại Silver và các bảng tổng hợp tại Gold Candidate từ dữ liệu ở Bronze.
+Chúng ta chuyển vào thư mục `dbt` để dbt tạo các bảng chi tiết tại Silver và các bảng tổng hợp tại Gold Candidate từ dữ liệu ở Bronze.
 
 ```bash
 uv run --env-file ../.env dbt run --target pipeline
@@ -1223,7 +1223,7 @@ Trong `station_summary`, `COUNT(*)` đếm tất cả quan sát của trạm tro
             rule_id: DQ-003
 ```
 
-Với target `pipeline`, dbt trả về `WARN` khi phát hiện giá trị `NULL` ở cột này. Thuộc tính `meta.rule_id` cho phép chúng ta đối chiếu kết quả với quy tắc DQ-003 đã áp dụng tại Ingestion. Từ thư mục `air_quality_dq`, chúng ta chạy lại các phép kiểm tra trên `stg_air_quality` ở mục 4.1 cùng với các phép kiểm tra bổ sung cho Fact, Dimension và Analytical Models.
+Với target `pipeline`, dbt trả về `WARN` khi phát hiện giá trị `NULL` ở cột này. Thuộc tính `meta.rule_id` cho phép chúng ta đối chiếu kết quả với quy tắc DQ-003 đã áp dụng tại Ingestion. Từ thư mục `dbt`, chúng ta chạy lại các phép kiểm tra trên `stg_air_quality` ở mục 4.1 cùng với các phép kiểm tra bổ sung cho Fact, Dimension và Analytical Models.
 
 ```bash
 uv run --env-file ../.env dbt test --target pipeline

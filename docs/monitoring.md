@@ -43,20 +43,22 @@ Tên ảnh dự kiến `gx-validation-results.png` và `gx-aqi-completeness.png`
 
 ## Elementary OSS
 
-Metadata Elementary được lưu tại `reports/elementary.duckdb`. Dữ liệu nghiệp vụ và Quality Results Store tiếp tục ở PostgreSQL. Có thể đặt biến môi trường `DQ_REPORT_DB` thành đường dẫn tuyệt đối khi chuyển repository sang máy khác. Cấu hình mặc định trỏ đến workspace hiện tại vì CLI xử lý đường dẫn tương đối từ dbt project nội bộ của nó.
+Metadata Elementary được lưu tại `reports/elementary.duckdb`. Dữ liệu nghiệp vụ và Quality Results Store tiếp tục ở PostgreSQL. Đặt biến môi trường `DQ_REPORT_DB` thành đường dẫn tuyệt đối để dbt và Elementary sử dụng cùng một tệp.
 
 ```powershell
 uv sync
-uv run python -m dotenv -f .env run -- dbt deps --project-dir air_quality_dq --profiles-dir air_quality_dq
-uv run python -m dotenv -f .env run -- dbt run --select elementary --target pipeline --project-dir air_quality_dq --profiles-dir air_quality_dq
-uv run python -m dotenv -f .env run -- dbt test --target pipeline --project-dir air_quality_dq --profiles-dir air_quality_dq
-Push-Location air_quality_dq
+New-Item -ItemType Directory -Force -Path reports | Out-Null
+$env:DQ_REPORT_DB = Join-Path $PWD.Path "reports/elementary.duckdb"
+uv run python -m dotenv -f .env run -- dbt deps --project-dir dbt --profiles-dir dbt
+uv run python -m dotenv -f .env run -- dbt run --select elementary --target pipeline --project-dir dbt --profiles-dir dbt
+uv run python -m dotenv -f .env run -- dbt test --target pipeline --project-dir dbt --profiles-dir dbt
+Push-Location dbt
 uv run edr report --profiles-dir . --profile-target pipeline --project-dir . --file-path ../reports/elementary-report.html --open-browser false
 Pop-Location
 Start-Process ./reports/elementary-report.html
 ```
 
-Chạy dbt từ thư mục `air_quality_dq` khi dùng các lệnh khác của tutorial. Các lệnh trên không chạy lại models nghiệp vụ. Nếu cần thống kê thời gian chạy models nghiệp vụ mới trong Elementary, chạy lại quy trình run, test và publish của mục 4.2.
+Chạy dbt từ thư mục `dbt` khi dùng các lệnh khác của tutorial. Các lệnh trên không chạy lại models nghiệp vụ. Nếu cần thống kê thời gian chạy models nghiệp vụ mới trong Elementary, chạy lại quy trình run, test và publish của mục 4.2.
 
 Chụp Test Results và chi tiết warning AQI, tên ảnh `elementary-test-results.png`. Kiểm tra Test Runs để xem lịch sử, tên ảnh `elementary-test-history.png`. Lịch sử chỉ bao gồm các lần chạy sau tích hợp, việc chạy lại cùng dataset không chứng minh xu hướng chất lượng thay đổi. Chụp model lineage nếu giao diện báo cáo cung cấp, tên ảnh `elementary-model-lineage.png`. Cần kiểm tra bố cục trực tiếp trong trình duyệt trước khi chọn hình.
 

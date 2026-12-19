@@ -2,7 +2,7 @@
 
 ## Overview
 
-The source file, is an English-language historical export of air-quality observations from monitoring stations in Vietnam. It covers observations dated in 2021. The repository identifies it as a Kaggle export; the file does not include a Kaggle dataset page, publisher details, or a collection-method statement.
+The [source CSV](../data/historical_air_quality_2021_en.csv) is an English-language historical export of air-quality observations from monitoring stations in Vietnam. It covers observations dated in 2021. The repository identifies it as a Kaggle export; the file does not include a Kaggle dataset page, publisher details, or a collection-method statement.
 
 The CSV contains 3,415 data rows. Of these, 793 lack a station ID or observation time and are excluded during loading. The remaining rows represent 2,622 observations before duplicate station-and-time pairs are consolidated. The loaded measurements contain 2,117 unique station-time records from 23 stations. The source includes 21 columns, including fields that are not loaded into the measurement tables.
 

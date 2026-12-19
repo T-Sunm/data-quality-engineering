@@ -10,7 +10,7 @@ Trong một hệ thống dữ liệu, việc Data Pipeline thực thi thành cô
 
 Từ những vấn đề trên, chúng ta sẽ tìm hiểu Data Quality là gì, tại sao chất lượng dữ liệu cần được đánh giá dựa trên mục đích sử dụng (Fitness for Purpose), cũng như vai trò của Data Quality trong Data Engineering.
 
-Tutorial sử dụng dữ liệu quan trắc chất lượng không khí tại Việt Nam được mô tả trong `docs/data.md`. Chúng ta tìm hiểu nguồn dữ liệu, mục đích sử dụng và các vấn đề như thiếu mã trạm hoặc thời điểm quan sát, cặp trạm và thời điểm bị trùng, hay giá trị đo bị thiếu. Những đặc điểm quan sát được từ dữ liệu là điểm xuất phát để xác định yêu cầu chất lượng; chúng chưa tự tạo ra ngưỡng chấp nhận.
+Tutorial sử dụng dữ liệu quan trắc chất lượng không khí tại Việt Nam được mô tả trong `docs/dataset.md`. Chúng ta tìm hiểu nguồn dữ liệu, mục đích sử dụng và các vấn đề như thiếu mã trạm hoặc thời điểm quan sát, cặp trạm và thời điểm bị trùng, hay giá trị đo bị thiếu. Những đặc điểm quan sát được từ dữ liệu là điểm xuất phát để xác định yêu cầu chất lượng; chúng chưa tự tạo ra ngưỡng chấp nhận.
 
 Dựa trên bài toán đó, chúng ta giới thiệu Overview Architecture của hệ thống cần xây dựng. Kiến trúc gồm luồng xử lý dữ liệu từ nguồn đến nơi sử dụng, bộ quy tắc và các phép kiểm tra dùng chung, chức năng khảo sát và cải thiện dữ liệu, Quality Gate, nơi lưu kết quả và cơ chế theo dõi. Governance và Issue Management là các hoạt động hỗ trợ xuyên suốt, không nhất thiết là thành phần phần mềm riêng. Ở giai đoạn này, người học chỉ cần hiểu vai trò và mối liên hệ giữa các nhóm chức năng; cách triển khai sẽ được giải thích khi đến từng chương.
 
@@ -287,6 +287,6 @@ Những chủ đề sau được giữ trong outline ở vị trí phù hợp, n
 | Statistical / ML-based Anomaly Detection và Advanced Data Observability | 5.1. Monitoring and Alerting |
 | Data Quality Maturity | 5.2. Governance and Continuous Improvement |
 
-**Lưu ý về phạm vi:** Dataset Air Quality trong `docs/data.md` và stack GX Core, PostgreSQL, DuckDB, dbt, Elementary trong `docs/data-quality-architecture.md` đã được chọn cho tutorial. Overview Architecture vẫn mô tả các nhóm chức năng logic; chúng không nhất thiết là các service độc lập. Chi tiết cấu hình và orchestration được quyết định khi triển khai. Thứ tự trình bày phục vụ mục đích học tập, trong khi các hoạt động Data Quality thực tế có thể diễn ra đồng thời và lặp lại.
+**Lưu ý về phạm vi:** Dataset Air Quality trong `docs/dataset.md` và stack GX Core, PostgreSQL, DuckDB, dbt, Elementary trong `docs/architecture.md` đã được chọn cho tutorial. Overview Architecture vẫn mô tả các nhóm chức năng logic; chúng không nhất thiết là các service độc lập. Chi tiết cấu hình và orchestration được quyết định khi triển khai. Thứ tự trình bày phục vụ mục đích học tập, trong khi các hoạt động Data Quality thực tế có thể diễn ra đồng thời và lặp lại.
 
 Khi hoàn thành tutorial, người học hướng đến việc xây dựng được một hệ thống Data Quality Engineering có khả năng thực thi các quy tắc trên dữ liệu mẫu, đánh giá và cải thiện chất lượng, kiểm soát dữ liệu trong pipeline, lưu kết quả qua nhiều lần chạy và hỗ trợ quá trình vận hành, cải tiến liên tục.

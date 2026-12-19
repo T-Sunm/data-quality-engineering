@@ -1,4 +1,4 @@
-"""Crawl web links in docs/roadmap.md into chapter folders."""
+"""Crawl web links in docs/research/roadmap.md into chapter folders."""
 
 import asyncio
 import re
@@ -11,7 +11,7 @@ from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ROOT / "docs"
+DOCS = ROOT / "docs" / "research"
 LINK = re.compile(r"(?<!!)\[[^]]+\]\((https?://[^\s)]+)(?:\s+[^)]*)?\)|<(https?://[^>]+)>")
 HEADING = re.compile(r"^##\s+(.+?)\s*#*\s*$")
 CHAPTER = re.compile(r"^\|\s*\*\*(\d{2}\.\s+[^*]+)\*\*\s*\|")

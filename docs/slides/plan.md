@@ -8,10 +8,10 @@ Tutorial hướng tới một pipeline Data Quality chạy từ đầu đến cu
 
 ## Tài liệu nguồn
 
-- `docs/data-quality-engineering-outline.md`: nguồn chính cho cấu trúc năm chương, kiến thức, đầu ra và phạm vi MVP.
-- `docs/data.md`: giới thiệu dataset thực hành. Chỉ dùng những điều tài liệu này xác nhận.
-- `docs/data-quality-architecture.md`: kiến trúc triển khai và vai trò của stack đã chọn.
-- `docs/overview.png`: hình logical architecture hiện có.
+- `docs/research/outline.md`: nguồn chính cho cấu trúc năm chương, kiến thức, đầu ra và phạm vi MVP.
+- `docs/dataset.md`: giới thiệu dataset thực hành. Chỉ dùng những điều tài liệu này xác nhận.
+- `docs/architecture.md`: kiến trúc triển khai và vai trò của stack đã chọn.
+- `docs/images/overview.png`: hình logical architecture hiện có.
 
 Nội dung hiển thị trên slide viết hoàn toàn bằng tiếng Anh. File kế hoạch này viết bằng tiếng Việt để thuận tiện rà soát.
 
@@ -62,7 +62,7 @@ Tổng thời lượng: **29,5 phút**. Dành khoảng 0,5 phút để chuyển 
 
 ## Kiểm tra trước khi trình bày
 
-1. Đối chiếu từng slide với `docs/data-quality-engineering-outline.md`; đảm bảo đủ năm chương và đầu ra kế thừa nhau.
+1. Đối chiếu từng slide với `docs/research/outline.md`; đảm bảo đủ năm chương và đầu ra kế thừa nhau.
 2. Rà mọi ví dụ dataset: không trình bày rule, threshold hoặc kết luận chất lượng như đã chốt khi chưa có căn cứ. Giữ đúng stack đã chọn.
 3. Kiểm tra chính tả và tính nhất quán của thuật ngữ tiếng Anh, nhất là *measure*, *metric*, *rule*, *target*, *threshold*, *assessment* và *Quality Gate*.
 4. Khi được phép chạy deck, kiểm tra toàn bộ slide ở kích thước trình chiếu và một viewport nhỏ hơn; sửa mọi chữ tràn, panel chồng, ảnh bị cắt hoặc caption quá thấp.

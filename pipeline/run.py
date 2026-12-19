@@ -13,7 +13,7 @@ def main():
     load_dotenv(ROOT / ".env")
     os.environ.setdefault("DQ_REPORT_DB", str(ROOT / "reports/elementary.duckdb"))
     (ROOT / "reports").mkdir(exist_ok=True)
-    dbt = ROOT / "air_quality_dq"
+    dbt = ROOT / "dbt"
     failures = []
 
     def execute(args, cwd=ROOT):

@@ -8,7 +8,7 @@ elementary:
       schema: elementary
       threads: 1
       attach:
-        - path: "{{ env_var('DQ_REPORT_DB', 'D:/AIO/Project/data-quality-engineering/reports/elementary.duckdb') }}"
+        - path: "{{ env_var('DQ_REPORT_DB', '../reports/elementary.duckdb') }}"
           alias: observability
 
 air_quality_dq:
@@ -38,7 +38,7 @@ air_quality_dq:
           user: air_quality
           password: "{{ env_var('POSTGRES_PASSWORD') }}"
       attach:
-        - path: "{{ env_var('DQ_REPORT_DB', 'D:/AIO/Project/data-quality-engineering/reports/elementary.duckdb') }}"
+        - path: "{{ env_var('DQ_REPORT_DB', '../reports/elementary.duckdb') }}"
           alias: observability
         - path: "dbname=air_quality_dq"
           type: postgres

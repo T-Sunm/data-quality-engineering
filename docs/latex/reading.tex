@@ -912,7 +912,7 @@ Các kỹ thuật này có thể được áp dụng ở cấp độ cột, nhi�
 
 \subsubsection{Applying Data Profiling to the Air Quality Dataset}
 
-Trong chương này, chúng ta chạy lần lượt các cell trong notebook của từng mục vì các đoạn mã có dấu \texttt{...} chỉ trích một phần nội dung. Đầu tiên, chúng ta mở \texttt{notebooks/air\_quality\_profiling.ipynb} và đọc CSV dưới dạng chuỗi để xem dữ liệu gốc biểu diễn các giá trị thiếu như thế nào.
+Trong chương này, chúng ta chạy lần lượt các cell trong notebook của từng mục vì các đoạn mã có dấu \texttt{...} chỉ trích một phần nội dung. Đầu tiên, chúng ta mở \texttt{notebooks/01\_profiling.ipynb} và đọc CSV dưới dạng chuỗi để xem dữ liệu gốc biểu diễn các giá trị thiếu như thế nào.
 
 \begingroup
 \lstset{language=Python}
@@ -1152,7 +1152,7 @@ Component & Description \\
 \endgroup
 
 
-Trong \texttt{notebooks/air\_quality\_assessment.ipynb}, chúng ta chạy lần lượt các cell để kiểm tra toàn bộ DataFrame trong một batch. Notebook dùng các hàm trong \texttt{air\_quality\_checks.py} để áp dụng cùng tám quy tắc trước và sau Remediation.
+Trong \texttt{notebooks/02\_assessment.ipynb}, chúng ta chạy lần lượt các cell để kiểm tra toàn bộ DataFrame trong một batch. Notebook dùng các hàm trong \texttt{air\_quality\_checks.py} để áp dụng cùng tám quy tắc trước và sau Remediation.
 
 \subsubsection{Implementing Data Quality Rules}
 
@@ -1269,7 +1269,7 @@ Là vấn đề được xác định khi dữ liệu không đáp ứng yêu c�
 
 \subsubsection{Identifying Data Quality Issues}
 
-Trong \texttt{notebooks/air\_quality\_issues.ipynb}, chúng ta dùng lại \texttt{build\_rules()} để tìm các bản ghi vi phạm bốn quy tắc chưa đạt ở mục 3.2. Mỗi dòng của \texttt{issues} ứng với một bản ghi. Một ô có giá trị \texttt{True} khi bản ghi thuộc phạm vi kiểm tra nhưng không đạt yêu cầu (\texttt{eligible \& \textasciitilde{}passed}).
+Trong \texttt{notebooks/03\_issues.ipynb}, chúng ta dùng lại \texttt{build\_rules()} để tìm các bản ghi vi phạm bốn quy tắc chưa đạt ở mục 3.2. Mỗi dòng của \texttt{issues} ứng với một bản ghi. Một ô có giá trị \texttt{True} khi bản ghi thuộc phạm vi kiểm tra nhưng không đạt yêu cầu (\texttt{eligible \& \textasciitilde{}passed}).
 
 \begingroup
 \lstset{language=Python}
@@ -1586,7 +1586,7 @@ Quan sát có khóa hợp lệ nhưng thiếu AQI & Giữ nguyên giá trị thi
 
 \subsubsection{Implementing Data Quality Remediation}
 
-Trong \texttt{notebooks/air\_quality\_remediation.ipynb}, chúng ta dùng mã trạm và thời điểm đã chuẩn hóa làm khóa quan sát. Những bản ghi không có khóa hợp lệ và những nhóm cùng khóa có nhiều giá trị AQI khác nhau được đưa vào \texttt{quarantine} kèm lý do cách ly.
+Trong \texttt{notebooks/04\_remediation.ipynb}, chúng ta dùng mã trạm và thời điểm đã chuẩn hóa làm khóa quan sát. Những bản ghi không có khóa hợp lệ và những nhóm cùng khóa có nhiều giá trị AQI khác nhau được đưa vào \texttt{quarantine} kèm lý do cách ly.
 
 \begingroup
 \lstset{language=Python}
@@ -1844,7 +1844,7 @@ Cả hai loại đều sử dụng truy vấn SQL để tìm những dòng vi ph
 
 Để thực hiện các truy vấn SQL mà dbt tạo ra từ các models và tests, chúng ta cần một Query Engine. Trong bài thực hành này, chúng ta lựa chọn DuckDB vì công cụ này được tối ưu cho các tác vụ phân tích (OLAP) và có thể chạy trực tiếp trên máy mà không cần thiết lập database server.
 
-Chúng ta chuyển vào thư mục \texttt{air\_quality\_dq} để chạy các lệnh dbt. Tại đây, dbt sử dụng adapter \texttt{dbt-duckdb} để kết nối với DuckDB theo cấu hình được khai báo trong \texttt{profiles.yml}.
+Chúng ta chuyển vào thư mục \texttt{dbt} để chạy các lệnh dbt. Tại đây, dbt sử dụng adapter \texttt{dbt-duckdb} để kết nối với DuckDB theo cấu hình được khai báo trong \texttt{profiles.yml}.
 
 \begingroup
 \lstset{language={}}
@@ -2332,7 +2332,7 @@ Trong số 3.415 bản ghi đầu vào, pipeline loại khỏi tập dữ liệu
 
 \paragraph*{Data Transformation}
 
-Chúng ta chuyển vào thư mục \texttt{air\_quality\_dq} để dbt tạo các bảng chi tiết tại Silver và các bảng tổng hợp tại Gold Candidate từ dữ liệu ở Bronze.
+Chúng ta chuyển vào thư mục \texttt{dbt} để dbt tạo các bảng chi tiết tại Silver và các bảng tổng hợp tại Gold Candidate từ dữ liệu ở Bronze.
 
 \begingroup
 \lstset{language=bash}
@@ -2415,7 +2415,7 @@ Trong \texttt{station\_summary}, \texttt{COUNT(*)} đếm tất cả quan sát c
 \endgroup
 
 
-Với target \texttt{pipeline}, dbt trả về \texttt{WARN} khi phát hiện giá trị \texttt{NULL} ở cột này. Thuộc tính \texttt{meta.rule\_id} cho phép chúng ta đối chiếu kết quả với quy tắc DQ-003 đã áp dụng tại Ingestion. Từ thư mục \texttt{air\_quality\_dq}, chúng ta chạy lại các phép kiểm tra trên \texttt{stg\_air\_quality} ở mục 4.1 cùng với các phép kiểm tra bổ sung cho Fact, Dimension và Analytical Models.
+Với target \texttt{pipeline}, dbt trả về \texttt{WARN} khi phát hiện giá trị \texttt{NULL} ở cột này. Thuộc tính \texttt{meta.rule\_id} cho phép chúng ta đối chiếu kết quả với quy tắc DQ-003 đã áp dụng tại Ingestion. Từ thư mục \texttt{dbt}, chúng ta chạy lại các phép kiểm tra trên \texttt{stg\_air\_quality} ở mục 4.1 cùng với các phép kiểm tra bổ sung cho Fact, Dimension và Analytical Models.
 
 \begingroup
 \lstset{language=bash}

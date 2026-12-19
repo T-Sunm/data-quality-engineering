@@ -56,7 +56,7 @@ def main():
     if latest is None:
         raise ValueError('No observations available for monthly monitoring')
     variables = {"enable_monthly_monitoring": True, **monthly_window(first, latest)}
-    project = ROOT / "air_quality_dq"
+    project = ROOT / "dbt"
     results = project / "target/run_results.json"
     previous = results.stat().st_mtime_ns if results.exists() else None
     code = subprocess.run([
